@@ -1,0 +1,306 @@
+:root {
+  --nb-accent: #8a1cf5;
+  --nb-accent-glow: rgba(138, 28, 245, 0.45);
+  --nb-bg: rgba(18, 14, 30, 0.72);
+  --nb-border: rgba(255, 255, 255, 0.14);
+  --nb-text: #ffffff;
+  --nb-muted: rgba(255, 255, 255, 0.72);
+}
+
+.navbar,
+.navbar * {
+  box-sizing: border-box;
+}
+
+/* ---------- Floating glass bar ---------- */
+.navbar {
+  position: fixed;
+  top: 16px;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  width: min(1200px, calc(100% - 32px));
+  margin: 0 auto;
+  height: 68px;
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
+  color: var(--nb-text);
+}
+
+/* Glass lives on a pseudo-element so the mobile dock (position: fixed) isn't trapped inside it */
+.navbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 24px;
+  background: var(--nb-bg);
+  border: 1px solid var(--nb-border);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.navbar-container {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 14px 0 18px;
+}
+
+/* ---------- Logo ---------- */
+.navbar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--nb-text);
+  font-size: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.navbar-logo__mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #a855f7, var(--nb-accent));
+  box-shadow: 0 6px 16px var(--nb-accent-glow);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* ---------- Links ---------- */
+.navbar-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.navbar-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 14px;
+  text-decoration: none;
+  color: var(--nb-muted);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.navbar-link svg,
+.navbar-action svg,
+.navbar-search svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
+.navbar-link svg .cut {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.navbar-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--nb-text);
+}
+
+.navbar-link.is-active {
+  background: var(--nb-accent);
+  color: var(--nb-text);
+  box-shadow: 0 6px 18px var(--nb-accent-glow);
+}
+
+/* ---------- Search ---------- */
+.navbar-search {
+  flex: 1;
+  max-width: 340px;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid transparent;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.navbar-search:focus-within {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--nb-accent);
+  box-shadow: 0 0 0 3px rgba(138, 28, 245, 0.25);
+}
+
+.navbar-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 16px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--nb-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.navbar-search input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.navbar-search button {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 0 14px;
+  border: none;
+  background: transparent;
+  color: var(--nb-muted);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.navbar-search svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.navbar-search button:hover {
+  color: var(--nb-text);
+}
+
+/* ---------- Actions ---------- */
+.navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.navbar-action {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 14px;
+  text-decoration: none;
+  color: var(--nb-muted);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.navbar-action:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--nb-text);
+}
+
+.navbar-badge {
+  position: absolute;
+  top: 2px;
+  left: 24px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #ff3d71;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.navbar-link:focus-visible,
+.navbar-action:focus-visible,
+.navbar-logo:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---------- Tablet: hide action labels ---------- */
+@media (max-width: 1100px) {
+  .navbar-action__label {
+    display: none;
+  }
+  .navbar-action {
+    padding: 0 11px;
+  }
+}
+
+/* ---------- Mobile: links become a bottom dock ---------- */
+@media (max-width: 900px) {
+  .navbar-container {
+    gap: 12px;
+  }
+
+  .navbar-logo__text {
+    display: none;
+  }
+
+  .navbar-search {
+    max-width: none;
+  }
+
+  .navbar-links {
+    position: fixed;
+    bottom: 16px;
+    left: 0;
+    right: 0;
+    width: min(420px, calc(100% - 32px));
+    margin: 0 auto;
+    padding: 8px 10px;
+    justify-content: space-between;
+    border-radius: 24px;
+    background: var(--nb-bg);
+    border: 1px solid var(--nb-border);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .navbar-link {
+    padding: 0 13px;
+    gap: 0;
+    color: var(--nb-text);
+  }
+
+  .navbar-link__label {
+    max-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: 0;
+    transition: max-width 0.35s ease, margin-left 0.35s ease, opacity 0.25s ease;
+  }
+
+  .navbar-link.is-active {
+    padding: 0 16px 0 14px;
+  }
+
+  .navbar-link.is-active .navbar-link__label {
+    max-width: 100px;
+    margin-left: 8px;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar *,
+  .navbar-link__label {
+    transition: none !important;
+  }
+}

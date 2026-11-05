@@ -1,0 +1,164 @@
+.footer {
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
+  background: #080612;
+  color: rgba(255, 255, 255, 0.7);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 56px 0 24px;
+}
+
+.footer-container {
+  width: min(1200px, calc(100% - 32px));
+  margin: 0 auto;
+}
+
+.footer-top {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(3, 1fr);
+  gap: 40px;
+}
+
+/* ---------- Brand ---------- */
+.footer-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  text-decoration: none;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.footer-logo__mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #a855f7, #8a1cf5);
+  box-shadow: 0 6px 16px rgba(138, 28, 245, 0.45);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.footer-brand p {
+  margin: 0 0 20px;
+  max-width: 320px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ---------- Newsletter ---------- */
+.footer-newsletter {
+  display: flex;
+  max-width: 340px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid transparent;
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.footer-newsletter:focus-within {
+  border-color: #8a1cf5;
+  box-shadow: 0 0 0 3px rgba(138, 28, 245, 0.25);
+}
+
+.footer-newsletter input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 14px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.footer-newsletter input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.footer-newsletter button {
+  padding: 0 18px;
+  border: none;
+  background: #8a1cf5;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.footer-newsletter button:hover {
+  background: #9d3bff;
+}
+
+.footer-brand .footer-success {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #4ade80;
+}
+
+/* ---------- Columns ---------- */
+.footer-col h4 {
+  margin: 0 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.footer-col ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.footer-col a {
+  text-decoration: none;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 14px;
+  transition: color 0.2s ease;
+}
+
+.footer-col a:hover {
+  color: #fff;
+}
+
+.footer a:focus-visible,
+.footer button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---------- Bottom bar ---------- */
+.footer-bottom {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .footer-top {
+    grid-template-columns: 1fr 1fr;
+  }
+  .footer-brand {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .footer {
+    padding-bottom: 110px; /* room for the mobile bottom dock */
+  }
+}
