@@ -29,6 +29,19 @@ Updated every phase. Auth column becomes meaningful in Phase 2.
 | POST | `/api/v1/auth/logout` | Revoke the session | Public (rate limited) | 204 | 400, 429 |
 | GET | `/api/v1/users/me` | Current user profile | Bearer token | 200 `UserResponse` | 401 |
 | GET | `/api/v1/admin/users` | List users | ADMIN | 200 `UserResponse[]` | 401, 403 |
+| GET | `/api/v1/cart` | My cart with prices, issues and totals | Bearer | 200 `CartResponse` | 401 |
+| POST | `/api/v1/cart/items` | Add a product | Bearer | 200 `CartResponse` | 400, 404, 409 |
+| PUT | `/api/v1/cart/items/{productId}` | Set quantity | Bearer | 200 | 400, 404, 409 |
+| DELETE | `/api/v1/cart/items/{productId}` | Remove an item | Bearer | 200 | |
+| DELETE | `/api/v1/cart` | Empty the cart | Bearer | 204 | |
+| POST | `/api/v1/cart/merge` | Merge a guest cart | Bearer | 200 | 400 |
+| POST | `/api/v1/orders` | Place an order (header `Idempotency-Key`) | Bearer | 201 `OrderResponse` (200 on replay) | 400, 409 |
+| GET | `/api/v1/orders` | My orders (paged) | Bearer | 200 `PageResponse<OrderSummaryResponse>` | |
+| GET | `/api/v1/orders/{id}` | One of my orders | Bearer | 200 `OrderResponse` | 404 |
+| POST | `/api/v1/orders/{id}/cancel` | Cancel my order | Bearer | 200 | 404, 409 |
+| GET | `/api/v1/admin/orders` | All orders (`status`, `page`, `size`) | ADMIN | 200 | 403 |
+| GET | `/api/v1/admin/orders/{id}` | Any order | ADMIN | 200 | 404 |
+| PUT | `/api/v1/admin/orders/{id}/status` | Change status `{status, note}` | ADMIN | 200 | 404, 409 |
 | GET | `/actuator/health` | Health (also `/liveness`, `/readiness`) | Public | 200 | 503 |
 
 ### Product search parameters (`GET /api/v1/products`)
@@ -61,6 +74,30 @@ Responses carry `Cache-Control: public, max-age=60` (categories 300).
 ```json
 { "items": [ ... ], "page": 0, "size": 12, "totalItems": 30, "totalPages": 3, "hasNext": true }
 ```
+
+### Cart and order payloads
+
+```json
+// POST /cart/items            { "productId": 1, "quantity": 2 }
+// PUT  /cart/items/1          { "quantity": 3 }
+// POST /cart/merge            { "items": [ { "productId": 1, "quantity": 2 } ] }
+
+// CartResponse
+{ "items": [ { "productId": 1, "name": "...", "imageUrl": "...", "unitPrice": 1000.00, "quantity": 2,
+               "lineTotal": 2000.00, "available": true, "availableStock": 25, "issue": null } ],
+  "itemCount": 2, "subtotal": 2000.00, "shippingFee": 350.00, "total": 2350.00, "currency": "LKR", "hasIssues": false }
+
+// POST /orders   (header Idempotency-Key: 8-64 chars A-Z a-z 0-9 _ -)
+{ "shippingAddress": { "fullName": "Ada Perera", "phone": "+94 77 123 4567", "line1": "12 Galle Road",
+                       "line2": null, "city": "Colombo", "district": "Colombo", "postalCode": "00300", "country": "LK" },
+  "paymentMethod": "CASH_ON_DELIVERY", "note": "Leave at gate" }
+
+// PUT /admin/orders/{id}/status   { "status": "PROCESSING", "note": "Packed" }
+```
+
+`OrderResponse` contains `id`, `orderNumber`, `customerId`, `status`, `paymentMethod`, `items[]` (frozen prices), `shippingAddress`,
+`subtotal`, `shippingFee`, `total`, `currency`, `history[]` (`status`, `at`, `note`, `changedBy`), `createdAt`, `updatedAt`.
+Order statuses: `PENDING_PAYMENT`, `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED`.
 
 ### Admin write payloads
 
@@ -111,5 +148,6 @@ product reads do not exist: everything else needs `Authorization: Bearer <access
 
 * `Authorization: Bearer <accessToken>` on protected requests.
 * `Retry-After` on 429 responses.
+* `Idempotency-Key` on `POST /api/v1/orders` (required); `Idempotent-Replay: true` on a replayed response.
 
 * Request/response `X-Correlation-Id`: trace id (see README).

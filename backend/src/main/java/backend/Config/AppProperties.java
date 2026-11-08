@@ -1,6 +1,8 @@
 package backend.config;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -9,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 
@@ -23,6 +26,7 @@ import java.util.List;
  * @param httpClient default timeouts for outbound HTTP calls
  * @param security   authentication, token and abuse-protection settings (Phase 2)
  * @param catalog    storefront catalog settings (Phase 3)
+ * @param orders     cart, pricing and order settings (Phase 4)
  */
 @Validated
 @ConfigurationProperties(prefix = "app")
@@ -30,7 +34,8 @@ public record AppProperties(
         @Valid @NotNull Cors cors,
         @Valid @NotNull HttpClient httpClient,
         @Valid @NotNull Security security,
-        @Valid @NotNull Catalog catalog) {
+        @Valid @NotNull Catalog catalog,
+        @Valid @NotNull Orders orders) {
 
     /**
      * CORS settings.
@@ -69,6 +74,25 @@ public record AppProperties(
      * @param currency ISO-4217 code returned with every price (prices are stored without conversion)
      */
     public record Catalog(@NotBlank @Size(min = 3, max = 3) String currency) {
+    }
+
+    /**
+     * Cart and order settings.
+     *
+     * @param maxLineQuantity       max units of one product in a cart
+     * @param maxCartLines          max different products in a cart
+     * @param shippingFee           flat shipping fee added below the free-shipping threshold
+     * @param freeShippingThreshold subtotal from which shipping is free
+     * @param unpaidOrderTtl        how long a PENDING_PAYMENT order keeps its reserved stock before auto-cancel
+     * @param expiryCheckMillis     how often the expiry job runs (milliseconds)
+     */
+    public record Orders(
+            @Min(1) @Max(100) int maxLineQuantity,
+            @Min(1) @Max(200) int maxCartLines,
+            @NotNull @DecimalMin("0") BigDecimal shippingFee,
+            @NotNull @DecimalMin("0") BigDecimal freeShippingThreshold,
+            @NotNull Duration unpaidOrderTtl,
+            @Min(1000) long expiryCheckMillis) {
     }
 
     /**

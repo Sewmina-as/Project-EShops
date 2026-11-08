@@ -62,6 +62,12 @@ public record Product(
                 .intValue();
     }
 
+    /** @return a copy with new stock and sold-count values (used by stock reservation and release) */
+    public Product withStock(int newStock, int newSoldCount) {
+        return new Product(id, name, description, brand, price, originalPrice, categoryId, imageUrl, rating,
+                reviewCount, newStock, newSoldCount, featured, active, createdAt, updatedAt);
+    }
+
     /** @return a copy carrying the given id (used when the repository assigns ids) */
     public Product withId(Long newId) {
         return new Product(newId, name, description, brand, price, originalPrice, categoryId, imageUrl, rating,

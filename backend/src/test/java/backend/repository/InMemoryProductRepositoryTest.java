@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -124,5 +126,45 @@ class InMemoryProductRepositoryTest {
         assertThat(repo.countActiveByCategory().get(1L)).isEqualTo(8L); // electronics; the radio is inactive
         assertThat(repo.existsByCategoryId(1L)).isTrue();
         assertThat(repo.existsByCategoryId(999L)).isFalse();
+    }
+
+    // ------------------------------------------------------------------ stock reservation
+
+    @Test
+    void reserveStockDecrementsStockAndRaisesSoldCount() {
+        Product before = repo.findById(1L).orElseThrow();
+
+        assertThat(repo.reserveStock(Map.of(1L, 2))).isEmpty();
+
+        Product after = repo.findById(1L).orElseThrow();
+        assertThat(after.stock()).isEqualTo(before.stock() - 2);
+        assertThat(after.soldCount()).isEqualTo(before.soldCount() + 2);
+    }
+
+    @Test
+    void reserveStockIsAllOrNothing() {
+        Product product1 = repo.findById(1L).orElseThrow();
+        Map<Long, Integer> request = new TreeMap<>();
+        request.put(1L, 2);   // available
+        request.put(24L, 1);  // RC Racing Car: out of stock
+        request.put(31L, 1);  // inactive product
+
+        List<StockShortfall> shortfalls = repo.reserveStock(request);
+
+        assertThat(shortfalls).extracting(StockShortfall::productId).containsExactly(24L, 31L);
+        assertThat(shortfalls).allMatch(s -> s.available() == 0);
+        assertThat(repo.findById(1L).orElseThrow().stock()).isEqualTo(product1.stock()); // untouched
+    }
+
+    @Test
+    void releaseStockRestoresReservedUnits() {
+        Product before = repo.findById(2L).orElseThrow();
+        repo.reserveStock(Map.of(2L, 3));
+
+        repo.releaseStock(Map.of(2L, 3));
+
+        Product after = repo.findById(2L).orElseThrow();
+        assertThat(after.stock()).isEqualTo(before.stock());
+        assertThat(after.soldCount()).isEqualTo(before.soldCount());
     }
 }

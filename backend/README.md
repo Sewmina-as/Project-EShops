@@ -1,7 +1,7 @@
 # ShopKart Backend
 
 Spring Boot REST API for the ShopKart storefront (Next.js frontend).
-**Current version: 0.3.0 - Phase 3 complete (catalog)** - see [CHANGELOG.md](CHANGELOG.md).
+**Current version: 0.4.0 - Phase 4 complete (cart, orders, transactions)** - see [CHANGELOG.md](CHANGELOG.md).
 
 ## Delivery phases
 
@@ -10,8 +10,8 @@ Spring Boot REST API for the ShopKart storefront (Next.js frontend).
 | 1 | Project skeleton, configuration, error handling, tracing | Done |
 | 2 | Security and authentication (JWT, roles, lockout, rate limiting, audit log) | Done |
 | 3 | Catalog: products, categories, banners, search, pagination | Done |
-| 4 | Cart, orders, transaction management | Next |
-| 5 | Payments, reviews, wishlist, newsletter, admin | Planned |
+| 4 | Cart, orders, transaction management | Done |
+| 5 | Payments, reviews, wishlist, newsletter, vendors/stores, admin bootstrap | Next |
 | 6 | Tests, hardening, Docker | Planned |
 
 ## Tech stack
@@ -66,6 +66,10 @@ The app refuses to start if `APP_JWT_SECRET` is missing or shorter than 32 chara
 | `app.security.lock-duration` | `15m` | Lockout length |
 | `app.security.rate-limit.auth-requests` / `.window` | `10` / `1m` | Per-IP limit on `/api/v1/auth/**` |
 | `app.security.strict-csp` | `false` (`true` in prod) | Strict Content-Security-Policy header |
+| `app.orders.max-line-quantity` / `max-cart-lines` | `20` / `50` | Cart limits |
+| `app.orders.shipping-fee` / `free-shipping-threshold` | `350.00` / `10000.00` | Flat shipping and the subtotal from which it is free |
+| `app.orders.unpaid-order-ttl` | `30m` | Auto-cancel time for unpaid online orders |
+| `app.orders.expiry-check-millis` | `60000` | How often the expiry job runs |
 | `app.cors.allowed-origins` / `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Allowed browser origins |
 | `app.http-client.connect-timeout` / `.read-timeout` | `3s` / `10s` | Outbound call timeouts |
 | `server.tomcat.connection-timeout` | `10s` | Inbound header timeout |
@@ -102,6 +106,30 @@ Public: catalog reads (products, categories, banners), auth endpoints, health.
 * Image and link URLs saved by admins must be `https://` or site-relative; `javascript:`, `data:` and `//host` are rejected.
 * Seed data (31 products, 8 categories, 3 banners, in memory) mirrors the storefront design and is reset on every start.
 
+## Cart and orders (Phase 4)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/v1/cart` | Cart with current prices, availability flags and a price preview (subtotal, shipping, total) |
+| `POST /api/v1/cart/items` | Add a product `{productId, quantity}` (merges with an existing line) |
+| `PUT /api/v1/cart/items/{productId}` | Set the exact quantity |
+| `DELETE /api/v1/cart/items/{productId}` / `DELETE /api/v1/cart` | Remove one item / empty the cart |
+| `POST /api/v1/cart/merge` | Merge the browser's guest cart after login (lenient: skips unavailable items, clamps quantities) |
+| `POST /api/v1/orders` | Checkout. **Requires an `Idempotency-Key` header.** Body: `shippingAddress`, `paymentMethod` (`CASH_ON_DELIVERY` or `ONLINE`), optional `note` |
+| `GET /api/v1/orders`, `/{id}` | My orders (paged, newest first) / one order with items and status history |
+| `POST /api/v1/orders/{id}/cancel` | Cancel while PENDING_PAYMENT or CONFIRMED; stock is released |
+| `GET /api/v1/admin/orders`, `/{id}` | All orders (filter `status`) / any order |
+| `PUT /api/v1/admin/orders/{id}/status` | Move an order along its life cycle |
+
+**Checkout rules**
+* Items and prices come from the server-side cart, never from the request. Prices are frozen into the order.
+* Stock is reserved all-or-nothing at checkout; two buyers cannot get the last unit. A failed checkout keeps the cart.
+* `Idempotency-Key` (8-64 chars `A-Z a-z 0-9 _ -`): generate one per checkout attempt, reuse it when retrying. A retry returns the original order (HTTP 200, header `Idempotent-Replay: true`); the same key with a different body returns 409.
+* Shipping: flat fee below the free-shipping threshold (see configuration), free above; the cart preview uses the same rule.
+* `CASH_ON_DELIVERY` orders start `CONFIRMED`; `ONLINE` orders start `PENDING_PAYMENT` and are cancelled automatically after `app.orders.unpaid-order-ttl` (stock returned). Phase 5 adds the payment callback that confirms them.
+* Status flow: `PENDING_PAYMENT -> CONFIRMED -> PROCESSING -> SHIPPED -> DELIVERED`; cancellation is possible until `PROCESSING` (customers only until `CONFIRMED`). Every change is recorded in the order history with who did it.
+* Another user's order looks like a missing one (404). Concurrent status changes use optimistic locking (409 on conflict).
+
 ## Security summary
 
 * Stateless JWT (HS256, algorithm pinned, issuer and expiry verified); roles from the `roles` claim.
@@ -122,10 +150,10 @@ src/main/java/backend
   BackendApplication.java
   config/       AppProperties, CorsConfig, HttpClientConfig, InfrastructureConfig, OpenApiConfig, DevDataSeeder
   security/     SecurityConfig, JwtConfig, entry point / access-denied handlers, rate limiter, audit logger
-  controller/   Product, Category, Banner, Auth, User + Admin* controllers (HTTP only)
-  service/      Product, Category, Banner, User, Auth, Jwt, RefreshToken services
+  controller/   Product, Category, Banner, Cart, Order, Auth, User + Admin* controllers (HTTP only)
+  service/      Product, Category, Banner, Cart, Order, Pricing, User, Auth, Jwt, RefreshToken services + expiry scheduler
   repository/   interfaces + in-memory implementations (with seed data)
-  model/        Product, Category, Banner, User, Role, RefreshToken
+  model/        Product, Category, Banner, Cart, Order (+ items, status, address), User, Role, RefreshToken
   dto/          request/response types, PageResponse, ValidationPatterns
   util/         Slugs
   exception/    ErrorCode, ApiException family, GlobalExceptionHandler
@@ -143,6 +171,11 @@ Full list of codes: [docs/API.md](docs/API.md). Unexpected exceptions return a g
 
 ## Notes for the frontend
 
+* Checkout: send header `Idempotency-Key: <crypto.randomUUID()>` generated **once per checkout attempt**; on timeout or network error
+  retry with the **same** key and the same body. Generate a new key only when the customer changes the order.
+* The cart response flags problems per line (`issue`: `UNAVAILABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`); show them and
+  block checkout while `hasIssues` is true. Guest carts: keep them in the browser and send them to `POST /cart/merge` after login.
+* Order and cart responses are never cached (`no-store`).
 * Product endpoints live at `/api/v1/products` (moved in Phase 1).
 * **Breaking in 0.3.0:** `GET /api/v1/products` now returns a page object `{items, page, size, totalItems, totalPages, hasNext}`
   instead of an array. For the home page use `/products/featured` and `/products/best-selling` (plain arrays).
@@ -156,7 +189,12 @@ Full list of codes: [docs/API.md](docs/API.md). Unexpected exceptions return a g
 
 ## Known limitations
 
-* Product `rating` and `reviewCount` are seed values until reviews exist (Phase 5); `stock` is not yet decremented (Phase 4).
+* Product `rating` and `reviewCount` are seed values until reviews exist (Phase 5).
+* Orders are not yet split per vendor: products have no store until vendor onboarding (Phase 5), so one order = one shipment.
+* Online payment is not wired yet: `ONLINE` orders wait for Phase 5 (an admin can confirm one manually for testing).
+* Consistency is achieved with locks, atomic stock reservation, compensation and optimistic locking (see ADR-023); real
+  transactions arrive with the database. The expiry scheduler assumes a single running instance.
+* An admin editing a product at the exact moment it is being bought can overwrite the sold counter (in-memory only; the DB version uses `@Version`).
 * Text search is a simple "every word contained" match, not ranked full-text search; PostgreSQL full-text can replace it later.
 * Admin product management only; vendor-scoped management arrives with store onboarding (Phase 5).
 * Users and tokens are in memory: everything resets on restart, and rate-limit counters are per instance.

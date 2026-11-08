@@ -2,6 +2,7 @@ package backend.repository;
 
 import backend.model.Product;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -23,6 +24,19 @@ public interface ProductRepository {
 
     /** Replaces an existing product (matched by id). @return false if it does not exist */
     boolean update(Product product);
+
+    /**
+     * Atomically reserves stock for several products: either every product has enough stock and all
+     * are decremented (and their sold counts raised), or nothing changes. Inactive products cannot be reserved.
+     * SQL equivalent: one transaction with {@code UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?}
+     * per row, processed in id order to avoid deadlocks, rolled back if any row is not updated.
+     *
+     * @return empty on success, otherwise one entry per product that could not be reserved
+     */
+    List<StockShortfall> reserveStock(Map<Long, Integer> quantities);
+
+    /** Gives previously reserved units back (stock up, sold count down). Unknown products are ignored. */
+    void releaseStock(Map<Long, Integer> quantities);
 
     /** @return true if any product (active or not) belongs to the category */
     boolean existsByCategoryId(Long categoryId);

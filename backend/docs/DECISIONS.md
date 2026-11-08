@@ -107,3 +107,31 @@ with PostgreSQL use full-text search (tsvector) or `pg_trgm`. The repository int
 ## ADR-021 Admin-only catalog writes for now (Phase 3)
 Vendor ownership needs stores and vendor onboarding, which arrive in Phase 5. Until then only ADMIN can write catalog data.
 `storeId` will be added to products when that exists (multi-tenant assumption A1).
+
+## ADR-022 Server-side cart, items and prices never come from the client (Phase 4)
+The cart lives on the server per user; checkout reads it. Prices are read from the catalog at view time and frozen into the order
+at placement, so a client cannot choose prices, and later catalog edits never change past orders. Guest carts stay in the browser
+and are merged after login (lenient merge).
+
+## ADR-023 Consistency without database transactions (Phase 4)
+Until PostgreSQL is connected, checkout uses: an atomic all-or-nothing stock reservation, compensation (release stock if a later step
+fails), idempotency keys for retried requests, optimistic locking (version check) for order status changes, and "release exactly once"
+(stock goes back only for the request that wins the CANCELLED transition). Each building block maps directly to SQL: a single
+`@Transactional` checkout, `UPDATE ... WHERE stock >= ?` per row in id order, a unique constraint on (user, idempotency key), and
+`@Version` on the order row. Tests hammer the last-unit and duplicate-checkout cases from several threads.
+
+## ADR-024 One order = one shipment for now (Phase 4)
+Per-vendor splitting (an earlier requirement) needs products to belong to stores, which arrives with vendor onboarding in Phase 5.
+The order model (immutable items with snapshots) is ready for it: a split will create one order group with several vendor orders.
+
+## ADR-025 Stock is reserved at checkout, not at "add to cart" (Phase 4)
+Cart additions only check availability. Reserving at checkout avoids hoarding stock in abandoned carts. Online-payment orders hold
+their reservation for `unpaid-order-ttl` (30 min) and are then cancelled automatically; cash-on-delivery orders are confirmed at once.
+
+## ADR-026 Idempotency keys (Phase 4)
+`Idempotency-Key` is required for `POST /orders`, scoped per user, remembered 24 h, bound to a hash of the request body. Same key +
+same body returns the original order; same key + different body is a 409; a failed attempt releases the key so the client can retry.
+
+## ADR-027 Order state machine and traceability (Phase 4)
+Allowed moves are enforced in one place (`OrderStatus.canTransitionTo`). Every change is appended to the order's history with time,
+note and actor (user id, or none for the system), and logged to the `AUDIT` logger.

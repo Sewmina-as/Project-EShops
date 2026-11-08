@@ -67,7 +67,7 @@ app:
       - http://localhost:3000
     allowed-methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
     allowed-headers: [Authorization, Content-Type, Accept, X-Correlation-Id, Idempotency-Key]
-    exposed-headers: [X-Correlation-Id]
+    exposed-headers: [X-Correlation-Id, Idempotent-Replay, Location]
     allow-credentials: false
     max-age: 1h
   http-client:
@@ -90,3 +90,10 @@ app:
       window: 1m
   catalog:
     currency: LKR              # ISO-4217 code sent with prices
+  orders:
+    max-line-quantity: 20      # units of one product per cart
+    max-cart-lines: 50         # different products per cart
+    shipping-fee: 350.00       # flat fee below the threshold (currency: app.catalog.currency)
+    free-shipping-threshold: 10000.00
+    unpaid-order-ttl: 30m      # PENDING_PAYMENT orders older than this are cancelled and stock released
+    expiry-check-millis: 60000 # how often the expiry job runs

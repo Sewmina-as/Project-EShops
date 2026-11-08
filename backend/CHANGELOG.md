@@ -2,6 +2,25 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com). Newest first.
 
+## [0.4.0] - 2026-11-08 - Phase 4: cart, orders and transactions
+
+### Added
+- Server-side cart (`/api/v1/cart`): add, set quantity, remove, clear, guest-cart merge; availability flags and price preview.
+- Checkout and order history (`/api/v1/orders`): idempotent placement, order detail with status history, customer cancellation.
+- Admin order management (`/api/v1/admin/orders`): list/filter, detail, status transitions with a state machine.
+- All-or-nothing stock reservation and release on the product repository (no overselling under concurrency).
+- Idempotency store (`Idempotency-Key`, 24 h, per user, bound to the request body hash).
+- Optimistic locking on orders (version check on every status change).
+- Frozen price/name/address snapshots in orders; order numbers (`SK-YYYYMMDD-XXXXXX`); status history with actor.
+- Pricing rules shared by cart and checkout (flat shipping, free above threshold); settings under `app.orders.*`.
+- Scheduler cancelling unpaid online orders after the TTL and returning their stock.
+- Order audit events on the `AUDIT` logger.
+- Tests: end-to-end cart/checkout API, concurrency (last unit, duplicate checkout), idempotency, expiry, stock reservation, state machine.
+
+### Changed
+- `ProductRepository`: `reserveStock` / `releaseStock`; `insert`/`update` serialised with reservations.
+- `PageResult.slice` helper; CORS exposes `Idempotent-Replay` and `Location`.
+
 ## [0.3.0] - 2026-11-08 - Phase 3: catalog
 
 ### Added

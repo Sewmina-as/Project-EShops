@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -152,14 +153,45 @@ public class InMemoryProductRepository implements ProductRepository {
     }
 
     @Override
-    public Product insert(Product product) {
+    public synchronized List<StockShortfall> reserveStock(Map<Long, Integer> quantities) {
+        List<StockShortfall> shortfalls = new ArrayList<>();
+        for (Map.Entry<Long, Integer> e : quantities.entrySet()) {
+            Product p = products.get(e.getKey());
+            int available = (p == null || !p.active()) ? 0 : p.stock();
+            if (available < e.getValue()) {
+                shortfalls.add(new StockShortfall(e.getKey(), e.getValue(), available));
+            }
+        }
+        if (!shortfalls.isEmpty()) {
+            return shortfalls;
+        }
+        // Check passed for every product: apply all changes (still inside the lock, so all-or-nothing).
+        for (Map.Entry<Long, Integer> e : quantities.entrySet()) {
+            Product p = products.get(e.getKey());
+            products.put(p.id(), p.withStock(p.stock() - e.getValue(), p.soldCount() + e.getValue()));
+        }
+        return List.of();
+    }
+
+    @Override
+    public synchronized void releaseStock(Map<Long, Integer> quantities) {
+        for (Map.Entry<Long, Integer> e : quantities.entrySet()) {
+            Product p = products.get(e.getKey());
+            if (p != null) {
+                products.put(p.id(), p.withStock(p.stock() + e.getValue(), Math.max(0, p.soldCount() - e.getValue())));
+            }
+        }
+    }
+
+    @Override
+    public synchronized Product insert(Product product) {
         Product stored = product.withId(sequence.incrementAndGet());
         products.put(stored.id(), stored);
         return stored;
     }
 
     @Override
-    public boolean update(Product product) {
+    public synchronized boolean update(Product product) {
         return products.replace(product.id(), product) != null;
     }
 
