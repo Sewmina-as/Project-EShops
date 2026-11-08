@@ -1,5 +1,6 @@
 package backend.controller;
 
+import backend.dto.PageResponse;
 import backend.dto.ProductResponse;
 import backend.exception.ResourceNotFoundException;
 import backend.service.ProductService;
@@ -16,6 +17,7 @@ import java.util.List;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,8 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Tests the product endpoints together with the real security chain, filters and global error
- * handling (full application context, service mocked), verifying the problem+json contract.
+ * Tests the product endpoints' HTTP behaviour and the global error contract with the real
+ * security chain and filters, while the service is mocked (full catalog behaviour is covered by CatalogApiTest).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -40,18 +42,20 @@ class ProductControllerTest {
     private ProductService productService;
 
     @Test
-    void listIsPublicAndReturns200() throws Exception {
-        when(productService.getAllProducts()).thenReturn(List.of(
-                new ProductResponse(1L, "Test", new BigDecimal("10.00"), "u", "Cat", 4.0)));
+    void listIsPublicAndReturnsPageEnvelope() throws Exception {
+        ProductResponse p = new ProductResponse(1L, "Test", null, null, new BigDecimal("10.00"), null, null, "LKR",
+                "u", 1L, "Cat", "cat", 4.0, 3, true, false);
+        when(productService.searchPublic(any())).thenReturn(PageResponse.of(List.of(p), 0, 12, 1));
 
         mockMvc.perform(get("/api/v1/products"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].name").value("Test"));
+                .andExpect(jsonPath("$.items[0].name").value("Test"))
+                .andExpect(jsonPath("$.totalItems").value(1));
     }
 
     @Test
     void unknownProductReturns404Problem() throws Exception {
-        when(productService.getProductById(99L)).thenThrow(new ResourceNotFoundException("Product", 99L));
+        when(productService.getPublic(99L)).thenThrow(new ResourceNotFoundException("Product", 99L));
 
         mockMvc.perform(get("/api/v1/products/99"))
                 .andExpect(status().isNotFound())
@@ -91,7 +95,7 @@ class ProductControllerTest {
 
     @Test
     void unexpectedErrorReturns500WithoutLeakingDetails() throws Exception {
-        when(productService.getAllProducts()).thenThrow(new IllegalStateException("db password is hunter2"));
+        when(productService.searchPublic(any())).thenThrow(new IllegalStateException("db password is hunter2"));
 
         mockMvc.perform(get("/api/v1/products"))
                 .andExpect(status().isInternalServerError())
@@ -101,7 +105,7 @@ class ProductControllerTest {
 
     @Test
     void echoesCorrelationIdHeader() throws Exception {
-        when(productService.getAllProducts()).thenReturn(List.of());
+        when(productService.searchPublic(any())).thenReturn(PageResponse.of(List.of(), 0, 12, 0));
 
         mockMvc.perform(get("/api/v1/products").header("X-Correlation-Id", "trace-12345"))
                 .andExpect(status().isOk())

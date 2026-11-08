@@ -22,13 +22,15 @@ import java.util.List;
  * @param cors       cross-origin rules for the browser frontend
  * @param httpClient default timeouts for outbound HTTP calls
  * @param security   authentication, token and abuse-protection settings (Phase 2)
+ * @param catalog    storefront catalog settings (Phase 3)
  */
 @Validated
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(
         @Valid @NotNull Cors cors,
         @Valid @NotNull HttpClient httpClient,
-        @Valid @NotNull Security security) {
+        @Valid @NotNull Security security,
+        @Valid @NotNull Catalog catalog) {
 
     /**
      * CORS settings.
@@ -59,6 +61,14 @@ public record AppProperties(
     public record HttpClient(
             @NotNull Duration connectTimeout,
             @NotNull Duration readTimeout) {
+    }
+
+    /**
+     * Catalog settings.
+     *
+     * @param currency ISO-4217 code returned with every price (prices are stored without conversion)
+     */
+    public record Catalog(@NotBlank @Size(min = 3, max = 3) String currency) {
     }
 
     /**

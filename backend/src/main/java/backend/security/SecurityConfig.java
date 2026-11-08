@@ -59,7 +59,10 @@ public class SecurityConfig {
                         // Browser preflight requests carry no credentials.
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Public catalog (read only).
-                        .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/products", "/api/v1/products/**",
+                                "/api/v1/categories", "/api/v1/categories/**",
+                                "/api/v1/banners").permitAll()
                         // Public auth endpoints (rate limited by RateLimitFilter).
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register", "/api/v1/auth/login",

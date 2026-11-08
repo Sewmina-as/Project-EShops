@@ -1,7 +1,7 @@
 # ShopKart Backend
 
 Spring Boot REST API for the ShopKart storefront (Next.js frontend).
-**Current version: 0.2.0 - Phase 2 complete (security and authentication)** - see [CHANGELOG.md](CHANGELOG.md).
+**Current version: 0.3.0 - Phase 3 complete (catalog)** - see [CHANGELOG.md](CHANGELOG.md).
 
 ## Delivery phases
 
@@ -9,8 +9,8 @@ Spring Boot REST API for the ShopKart storefront (Next.js frontend).
 |---|-------|--------|
 | 1 | Project skeleton, configuration, error handling, tracing | Done |
 | 2 | Security and authentication (JWT, roles, lockout, rate limiting, audit log) | Done |
-| 3 | Catalog: products, categories, banners, search, pagination | Next |
-| 4 | Cart, orders, transaction management | Planned |
+| 3 | Catalog: products, categories, banners, search, pagination | Done |
+| 4 | Cart, orders, transaction management | Next |
 | 5 | Payments, reviews, wishlist, newsletter, admin | Planned |
 | 6 | Tests, hardening, Docker | Planned |
 
@@ -82,8 +82,25 @@ Secrets come from environment variables only; never commit them.
    single-use**: store the new pair from the response and discard the old one.
 5. `POST /api/v1/auth/logout` with the refresh token ends the session.
 
-Protected so far: `GET /api/v1/users/me` (any user), `GET /api/v1/admin/users` (ADMIN).
-Public: product reads, auth endpoints, health.
+Protected so far: `GET /api/v1/users/me` (any user) and everything under `/api/v1/admin/**` (ADMIN).
+Public: catalog reads (products, categories, banners), auth endpoints, health.
+
+## Catalog (Phase 3)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/v1/products` | Paged search. Filters: `q`, `category` (slug), `minPrice`, `maxPrice`, `minRating`, `featured`, `inStock`; `sort`: `NEWEST` (default), `PRICE_ASC`, `PRICE_DESC`, `RATING`, `POPULAR`, `NAME_ASC`; `page` (from 0), `size` (1-50, default 12) |
+| `GET /api/v1/products/featured?limit=8` | Home page "Featured Products" (plain array) |
+| `GET /api/v1/products/best-selling?limit=8` | Home page "Best Selling Products" (plain array) |
+| `GET /api/v1/products/{id}` | Product detail (inactive products return 404) |
+| `GET /api/v1/categories`, `/{slug}` | Category row / menu, with product counts |
+| `GET /api/v1/banners?placement=HERO\|PROMO` | Live banners (switched on and inside their date window) |
+| `/api/v1/admin/products`, `/categories`, `/banners` | ADMIN CRUD. Product DELETE is a soft delete (deactivate) |
+
+* Public catalog responses are cached for 60 s (categories 5 min) via `Cache-Control`; admin changes may take that long to appear.
+* Prices are decimals with a `currency` code (`app.catalog.currency`, default LKR); `discountPercent` is computed.
+* Image and link URLs saved by admins must be `https://` or site-relative; `javascript:`, `data:` and `//host` are rejected.
+* Seed data (31 products, 8 categories, 3 banners, in memory) mirrors the storefront design and is reset on every start.
 
 ## Security summary
 
@@ -105,11 +122,12 @@ src/main/java/backend
   BackendApplication.java
   config/       AppProperties, CorsConfig, HttpClientConfig, InfrastructureConfig, OpenApiConfig, DevDataSeeder
   security/     SecurityConfig, JwtConfig, entry point / access-denied handlers, rate limiter, audit logger
-  controller/   Product, Auth, User, Admin controllers (HTTP only)
-  service/      Product, User, Auth, Jwt, RefreshToken services
-  repository/   interfaces + in-memory implementations
-  model/        Product, User, Role, RefreshToken
-  dto/          request/response types
+  controller/   Product, Category, Banner, Auth, User + Admin* controllers (HTTP only)
+  service/      Product, Category, Banner, User, Auth, Jwt, RefreshToken services
+  repository/   interfaces + in-memory implementations (with seed data)
+  model/        Product, Category, Banner, User, Role, RefreshToken
+  dto/          request/response types, PageResponse, ValidationPatterns
+  util/         Slugs
   exception/    ErrorCode, ApiException family, GlobalExceptionHandler
   filter/       CorrelationIdFilter, RequestLoggingFilter, RateLimitFilter
 src/main/resources   application.yml, application-dev.yml, application-prod.yml
@@ -126,6 +144,10 @@ Full list of codes: [docs/API.md](docs/API.md). Unexpected exceptions return a g
 ## Notes for the frontend
 
 * Product endpoints live at `/api/v1/products` (moved in Phase 1).
+* **Breaking in 0.3.0:** `GET /api/v1/products` now returns a page object `{items, page, size, totalItems, totalPages, hasNext}`
+  instead of an array. For the home page use `/products/featured` and `/products/best-selling` (plain arrays).
+  Product objects gained fields (`description`, `brand`, `originalPrice`, `discountPercent`, `currency`, `categoryId`,
+  `categorySlug`, `reviewCount`, `inStock`, `featured`); `price` is still a number.
 * **Unknown or non-public paths now return 401 (not 404) when no token is sent**; this is intentional (default deny).
 * Send an optional `X-Correlation-Id` (8-64 chars `A-Z a-z 0-9 _ -`).
 * Branch on the `code` field, not message text.
@@ -134,6 +156,9 @@ Full list of codes: [docs/API.md](docs/API.md). Unexpected exceptions return a g
 
 ## Known limitations
 
+* Product `rating` and `reviewCount` are seed values until reviews exist (Phase 5); `stock` is not yet decremented (Phase 4).
+* Text search is a simple "every word contained" match, not ranked full-text search; PostgreSQL full-text can replace it later.
+* Admin product management only; vendor-scoped management arrives with store onboarding (Phase 5).
 * Users and tokens are in memory: everything resets on restart, and rate-limit counters are per instance.
 * Not yet compiled in the authoring environment (no Maven there): run `mvn clean test` and report failures.
 * Email verification, password reset and multi-factor authentication are not implemented yet.

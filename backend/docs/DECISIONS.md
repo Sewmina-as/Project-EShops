@@ -8,11 +8,11 @@ These were proposed before Phase 1 and used because no overrides were given. Any
 
 | # | Topic | Assumed default | Phase affected |
 |---|---|---|---|
-| A1 | Tenancy | Multi-tenant ready (`storeId` on all entities) | 3 |
+| A1 | Tenancy | Multi-tenant ready (`storeId` on all entities); deferred to Phase 5 (see ADR-021) | 5 |
 | A2 | Roles | Customer, Vendor, Admin | 2 |
 | A3 | Auth | JWT access + refresh tokens, BCrypt; no social login (implemented in Phase 2) | 2 |
 | A4 | Payments | Mock gateway behind an interface; PayHere adapter later | 5 |
-| A5 | Currency | LKR, configurable (the UI mock shows a rupee sign) | 3 |
+| A5 | Currency | LKR, configurable via `app.catalog.currency` (implemented in Phase 3) | 3 |
 | A6 | Build | Maven, Java 21, Spring Boot 4.1.1 (taken from the project's pom) | 1 |
 | A7 | API style | REST `/api/v1`, OpenAPI, problem+json errors | 1 |
 | A8 | Data | In-memory dummy data behind repository interfaces; Flyway migrations for PostgreSQL | 3+ |
@@ -79,3 +79,31 @@ This keeps one error format and one place (`GlobalExceptionHandler`) to maintain
 ## ADR-014 Roles come only from the server (Phase 2)
 Public registration always creates CUSTOMER. ADMIN/VENDOR accounts are created by trusted code only (dev seeder now,
 admin tooling later). Admin routes are protected by both a URL rule and `@PreAuthorize`.
+
+## ADR-015 Normalised categories (Phase 3)
+Resolves the open "string vs table" item: categories are their own entity (id, unique slug, name, order, active) and products
+reference `categoryId`. Responses still include the category name (`category`) for compatibility, plus `categorySlug`.
+A category with products cannot be deleted (409).
+
+## ADR-016 Soft delete for products (Phase 3)
+`DELETE /admin/products/{id}` sets `active=false`. Orders (Phase 4) must keep referring to purchased products; hiding is safer than removing.
+
+## ADR-017 Paged list envelope; arrays for home sections (Phase 3)
+The main list returns `PageResponse` (items + counters). Featured and best-selling stay plain arrays because the home page
+only needs a short list. Page size is capped at 50 to bound response size and query cost.
+
+## ADR-018 Short public caching (Phase 3)
+Catalog reads set `Cache-Control: public, max-age=60` (categories 300). Spring Security's default `no-store` is overridden only
+on these responses. Cost: admin edits take up to a minute to appear. Authenticated responses are never cached.
+
+## ADR-019 URL allow-list for admin-provided URLs (Phase 3)
+Image and link URLs are stored and later rendered by the storefront, so only `https://` or site-relative values are accepted.
+This blocks stored XSS (`javascript:`, `data:`) and open redirects (`//host`).
+
+## ADR-020 In-memory search semantics (Phase 3)
+Text search requires every word to be contained in name, brand or description (case-insensitive). Adequate for dummy data;
+with PostgreSQL use full-text search (tsvector) or `pg_trgm`. The repository interface hides the difference.
+
+## ADR-021 Admin-only catalog writes for now (Phase 3)
+Vendor ownership needs stores and vendor onboarding, which arrive in Phase 5. Until then only ADMIN can write catalog data.
+`storeId` will be added to products when that exists (multi-tenant assumption A1).

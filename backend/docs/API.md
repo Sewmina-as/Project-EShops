@@ -7,8 +7,22 @@ Updated every phase. Auth column becomes meaningful in Phase 2.
 
 | Method | Path | Description | Auth | Success | Errors |
 |---|---|---|---|---|---|
-| GET | `/api/v1/products` | List all products | Public | 200 `ProductResponse[]` | 500 |
+| GET | `/api/v1/products` | Search products (paged) | Public | 200 `PageResponse<ProductResponse>` | 400 |
+| GET | `/api/v1/products/featured` | Featured products (`limit` 1-24, default 8) | Public | 200 `ProductResponse[]` | 400 |
+| GET | `/api/v1/products/best-selling` | Best sellers (`limit` 1-24, default 8) | Public | 200 `ProductResponse[]` | 400 |
 | GET | `/api/v1/products/{id}` | Get one product | Public | 200 `ProductResponse` | 400 (id <= 0 or not a number), 404 |
+| GET | `/api/v1/categories` | Active categories with counts | Public | 200 `CategoryResponse[]` | |
+| GET | `/api/v1/categories/{slug}` | One category | Public | 200 `CategoryResponse` | 404 |
+| GET | `/api/v1/banners` | Live banners (`placement` HERO or PROMO) | Public | 200 `BannerResponse[]` | 400 |
+| GET | `/api/v1/admin/products` | List products incl. inactive | ADMIN | 200 `PageResponse<AdminProductResponse>` | 401, 403 |
+| GET | `/api/v1/admin/products/{id}` | Get a product (any state) | ADMIN | 200 | 404 |
+| POST | `/api/v1/admin/products` | Create a product | ADMIN | 201 + `Location` | 400 |
+| PUT | `/api/v1/admin/products/{id}` | Replace a product's editable fields | ADMIN | 200 | 400, 404 |
+| DELETE | `/api/v1/admin/products/{id}` | Deactivate (soft delete) | ADMIN | 204 | 404 |
+| GET/POST | `/api/v1/admin/categories` | List all / create | ADMIN | 200 / 201 | 400, 409 |
+| PUT/DELETE | `/api/v1/admin/categories/{id}` | Replace / delete | ADMIN | 200 / 204 | 404, 409 (slug in use, or category has products) |
+| GET/POST | `/api/v1/admin/banners` | List all / create | ADMIN | 200 / 201 | 400 |
+| GET/PUT/DELETE | `/api/v1/admin/banners/{id}` | Get / replace / delete | ADMIN | 200 / 200 / 204 | 404 |
 | POST | `/api/v1/auth/register` | Create a CUSTOMER account | Public (rate limited) | 201 `UserResponse` | 400, 409, 429 |
 | POST | `/api/v1/auth/login` | Sign in | Public (rate limited) | 200 `TokenResponse` | 400, 401 `INVALID_CREDENTIALS`, 429 |
 | POST | `/api/v1/auth/refresh` | Rotate refresh token | Public (rate limited) | 200 `TokenResponse` | 400, 401 `INVALID_REFRESH_TOKEN`, 429 |
@@ -17,11 +31,44 @@ Updated every phase. Auth column becomes meaningful in Phase 2.
 | GET | `/api/v1/admin/users` | List users | ADMIN | 200 `UserResponse[]` | 401, 403 |
 | GET | `/actuator/health` | Health (also `/liveness`, `/readiness`) | Public | 200 | 503 |
 
+### Product search parameters (`GET /api/v1/products`)
+
+| Parameter | Type | Default | Notes |
+|---|---|---|---|
+| `q` | text (max 100) | | every word must appear in name, brand or description |
+| `category` | slug | | unknown slug returns an empty page |
+| `minPrice`, `maxPrice` | number >= 0 | | `minPrice` must not exceed `maxPrice` |
+| `minRating` | 0-5 | | |
+| `featured` | boolean | | |
+| `inStock` | boolean | false | true = only products with stock |
+| `sort` | `NEWEST`, `PRICE_ASC`, `PRICE_DESC`, `RATING`, `POPULAR`, `NAME_ASC` | `NEWEST` | case-insensitive |
+| `page` | 0-10000 | 0 | zero-based |
+| `size` | 1-50 | 12 | |
+
+Responses carry `Cache-Control: public, max-age=60` (categories 300).
+
 ### ProductResponse
 
 ```json
-{ "id": 1, "name": "iPhone 15 Smartphone", "price": 69999, "imageUrl": "https://...", "category": "Electronics", "rating": 4.5 }
+{ "id": 1, "name": "iPhone 15 Smartphone", "description": "...", "brand": "Apple",
+  "price": 69999, "originalPrice": 79999, "discountPercent": 13, "currency": "LKR",
+  "imageUrl": "https://...", "categoryId": 1, "category": "Electronics", "categorySlug": "electronics",
+  "rating": 4.5, "reviewCount": 1240, "inStock": true, "featured": true }
 ```
+
+### PageResponse
+
+```json
+{ "items": [ ... ], "page": 0, "size": 12, "totalItems": 30, "totalPages": 3, "hasNext": true }
+```
+
+### Admin write payloads
+
+* **Product** (`POST`/`PUT`, send every field): `name`, `description`, `brand`, `price` (> 0, 2 decimals), `originalPrice` (null or >= price),
+  `categoryId` (existing, active), `imageUrl` (https or relative), `stock` (>= 0), `featured` (default false), `active` (default true).
+* **Category**: `name`, optional `slug` (derived from the name when omitted), `imageUrl`, `displayOrder`, `active`.
+* **Banner**: `placement`, `badge`, `title`, `subtitle`, `buttonText`, `linkUrl` (relative path only), `imageUrl`,
+  `backgroundColor` (`#RRGGBB`), `displayOrder`, `active`, `startsAt`, `endsAt` (ISO-8601, end after start).
 
 ### Request / response bodies
 

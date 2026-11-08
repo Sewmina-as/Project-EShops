@@ -2,6 +2,26 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com). Newest first.
 
+## [0.3.0] - 2026-11-08 - Phase 3: catalog
+
+### Added
+- Public catalog: paged/filterable/sortable product search, featured and best-selling lists, product detail,
+  categories with product counts, live banners (HERO / PROMO, optional date window).
+- Admin management (ADMIN only): products (create, replace, soft delete), categories (delete blocked while products exist), banners.
+- Normalised `Category` model; `Product` extended (description, brand, original price/discount, review count, stock,
+  sold count, featured, active flag, timestamps); `Banner` model.
+- `PageResponse` envelope, `ProductSort`, repository search contract (`ProductSearchQuery`, `PageResult`).
+- `Cache-Control: public` on catalog reads (60 s; categories 5 min).
+- Validation: bounded page/size, price range, URL allow-list for images/links (blocks `javascript:`/`data:`/`//host`), hex colours, slugs.
+- Configurable currency (`app.catalog.currency`, default LKR).
+- Seed data: 31 products (one out of stock, one inactive), 8 categories, 3 banners.
+- Tests: repository search/sort/paging unit tests, end-to-end catalog and admin API tests.
+
+### Changed
+- **Breaking:** `GET /api/v1/products` returns a page object, not an array; `ProductResponse` has more fields.
+- `ProductService`/`ProductRepository` redesigned around search queries; `ProductControllerTest` now covers the error contract with a mocked service.
+- Security: categories and banners GETs are public.
+
 ## [0.2.0] - 2026-11-08 - Phase 2: security and authentication
 
 ### Added

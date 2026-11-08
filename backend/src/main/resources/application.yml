@@ -88,3 +88,5 @@ app:
     rate-limit:
       auth-requests: 10        # per client IP per window, on /api/v1/auth/**
       window: 1m
+  catalog:
+    currency: LKR              # ISO-4217 code sent with prices
