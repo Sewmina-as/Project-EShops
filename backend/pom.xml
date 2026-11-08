@@ -3,7 +3,8 @@
   ShopKart backend - Maven build descriptor (Spring Boot 4.1.x, Java 21).
   Based on the project's own pom; coordinates (com.example:backend) are kept.
 
-  Phase 1 adds: validation, actuator, springdoc 3.x (Boot 4 needs springdoc 3, not 2).
+  Phase 2 adds Spring Security + JWT.
+  Phase 1 added: validation, actuator, springdoc 3.x (Boot 4 needs springdoc 3, not 2).
   JPA + PostgreSQL are commented out until the DB is connected (no datasource is
   configured yet, so leaving them active would stop the app from starting).
   Later phases add: Spring Security + JWT (Phase 2), Flyway (with the DB), Resilience4j (Phase 5).
@@ -49,6 +50,20 @@
             <version>${springdoc.version}</version>
         </dependency>
 
+        <!-- Phase 2: Spring Security + JWT (Nimbus, via Spring Security's own modules; versions managed by Boot) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-resource-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
+
         <!-- Enable these when the database is connected (and add spring.datasource.* config):
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -64,6 +79,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

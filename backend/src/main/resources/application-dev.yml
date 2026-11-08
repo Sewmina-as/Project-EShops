@@ -8,3 +8,9 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: true
+
+app:
+  security:
+    jwt:
+      # DEV ONLY fallback so the app starts without setup. Never used in prod.
+      secret: ${APP_JWT_SECRET:dev-only-secret-do-not-use-in-prod-0123456789abcdef}

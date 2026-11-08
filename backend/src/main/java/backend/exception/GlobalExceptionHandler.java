@@ -9,6 +9,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -42,8 +44,9 @@ import java.util.List;
  * async timeout); we only enrich their bodies. Unexpected exceptions return a generic 500 and
  * the details go to the log only.
  *
- * <p>TODO (Phase 2): add handlers for Spring Security's AuthenticationException / AccessDeniedException,
- * otherwise the catch-all below would turn them into 500s.
+ * <p>Security exceptions thrown inside controllers (e.g. {@code @PreAuthorize} failures) are mapped
+ * here to 401/403; exceptions raised in the security filter chain or rate-limit filter are routed
+ * to this class through a {@code HandlerExceptionResolver} so the body format is identical.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -72,6 +75,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 issues.add(new FieldIssue(v.getPropertyPath().toString(), v.getMessage())));
         log.warn("Constraint violation count={}", issues.size());
         return problem(ErrorCode.VALIDATION_FAILED, "Request validation failed", issues, request);
+    }
+
+    // ------------------------------------------------------------------ security
+
+    /** Method-security denial (authenticated but not allowed) -> 403. */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex, WebRequest request) {
+        log.warn("Access denied: {}", ex.getMessage());
+        return problem(ErrorCode.FORBIDDEN, "You do not have permission to perform this action.", null, request);
+    }
+
+    /** Authentication failure surfacing inside a controller -> 401. */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<Object> handleAuthentication(AuthenticationException ex, WebRequest request) {
+        log.warn("Authentication failure: {}", ex.getClass().getSimpleName());
+        return problem(ErrorCode.UNAUTHORIZED, "Authentication is required to access this resource.", null, request);
     }
 
     // ------------------------------------------------------------------ outbound call failures

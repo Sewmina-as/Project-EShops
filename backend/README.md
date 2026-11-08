@@ -1,103 +1,141 @@
 # ShopKart Backend
 
 Spring Boot REST API for the ShopKart storefront (Next.js frontend).
-**Current version: 0.1.1 - Phase 1 complete (Spring Boot 4 aligned)** (see [CHANGELOG.md](CHANGELOG.md)).
+**Current version: 0.2.0 - Phase 2 complete (security and authentication)** - see [CHANGELOG.md](CHANGELOG.md).
 
 ## Delivery phases
 
 | # | Phase | Status |
 |---|-------|--------|
 | 1 | Project skeleton, configuration, error handling, tracing | Done |
-| 2 | Security and authentication (JWT, roles, rate limiting) | Next |
-| 3 | Catalog: products, categories, banners, search, pagination | Planned |
+| 2 | Security and authentication (JWT, roles, lockout, rate limiting, audit log) | Done |
+| 3 | Catalog: products, categories, banners, search, pagination | Next |
 | 4 | Cart, orders, transaction management | Planned |
 | 5 | Payments, reviews, wishlist, newsletter, admin | Planned |
 | 6 | Tests, hardening, Docker | Planned |
 
 ## Tech stack
 
-Java 21, Spring Boot 4.1.1 (Maven, `com.example:backend`), Spring MVC, Bean Validation, Actuator, springdoc-openapi 3.x.
-Data is in-memory dummy data for now. The JPA and PostgreSQL dependencies from your pom are present but commented out in `pom.xml`; uncomment them and add `spring.datasource.*` when connecting the DB.
+Java 21+, Spring Boot 4.1.1 (Maven, `com.example:backend`), Spring MVC, Spring Security 7 (JWT resource server, Nimbus),
+Bean Validation, Actuator, springdoc-openapi 3.x. Data is in-memory for now. The JPA and PostgreSQL dependencies are
+commented out in `pom.xml`; enable them and add `spring.datasource.*` when connecting the DB.
 
 ## Run
 
 ```bash
-mvn spring-boot:run                 # dev profile, http://localhost:8080
-mvn test                            # unit + web-layer tests
+mvn spring-boot:run      # dev profile, http://localhost:8080
+mvn clean test           # all tests
 ```
 
-* Swagger UI (dev only): http://localhost:8080/swagger-ui.html
+* Swagger UI (dev only): http://localhost:8080/swagger-ui.html (use **Authorize** to paste an access token)
 * Health: http://localhost:8080/actuator/health
-* Products: http://localhost:8080/api/v1/products
+* Products (public): http://localhost:8080/api/v1/products
 
-Production: `SPRING_PROFILES_ACTIVE=prod APP_CORS_ALLOWED_ORIGINS=https://your-frontend java -jar target/backend-0.0.1-SNAPSHOT.jar`
+### Dev accounts (dev profile only, in-memory, recreated on every start)
+
+| Email | Password | Roles |
+|---|---|---|
+| `admin@shopkart.local` | `ChangeMe!12345` | ADMIN, CUSTOMER |
+| `customer@shopkart.local` | `ChangeMe!12345` | CUSTOMER |
+
+Never run the `dev` profile in production: it seeds these public accounts and uses a built-in dev signing key.
+
+### Production
+
+```
+SPRING_PROFILES_ACTIVE=prod
+APP_JWT_SECRET=<random string, at least 32 characters>
+APP_CORS_ALLOWED_ORIGINS=https://your-frontend
+java -jar target/backend-0.0.1-SNAPSHOT.jar
+```
+
+The app refuses to start if `APP_JWT_SECRET` is missing or shorter than 32 characters. Prod has no seeded users
+(an admin bootstrap arrives with Phase 5).
 
 ## Configuration
 
 | Property / env var | Default | Purpose |
 |---|---|---|
-| `SPRING_PROFILES_ACTIVE` | `dev` | `dev` (debug logs, Swagger) or `prod` |
+| `SPRING_PROFILES_ACTIVE` | `dev` | `dev` or `prod` |
 | `PORT` | `8080` | HTTP port |
-| `app.cors.allowed-origins` / `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:3000` (required in prod) | Allowed browser origins |
-| `app.http-client.connect-timeout` | `3s` | Outbound connect timeout |
-| `app.http-client.read-timeout` | `10s` | Outbound read timeout |
-| `server.tomcat.connection-timeout` | `10s` | Inbound header read timeout |
+| `APP_JWT_SECRET` / `app.security.jwt.secret` | dev fallback only | HS256 signing key (>= 32 chars), required in prod |
+| `app.security.jwt.issuer` | `shopkart-backend` | Verified `iss` claim |
+| `app.security.jwt.access-token-ttl` | `15m` | Access-token lifetime |
+| `app.security.jwt.refresh-token-ttl` | `7d` | Refresh-token lifetime |
+| `app.security.max-failed-attempts` | `5` | Failed logins before lockout |
+| `app.security.lock-duration` | `15m` | Lockout length |
+| `app.security.rate-limit.auth-requests` / `.window` | `10` / `1m` | Per-IP limit on `/api/v1/auth/**` |
+| `app.security.strict-csp` | `false` (`true` in prod) | Strict Content-Security-Policy header |
+| `app.cors.allowed-origins` / `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Allowed browser origins |
+| `app.http-client.connect-timeout` / `.read-timeout` | `3s` / `10s` | Outbound call timeouts |
+| `server.tomcat.connection-timeout` | `10s` | Inbound header timeout |
 | `spring.mvc.async.request-timeout` | `30s` | Async request limit |
-| `server.shutdown` | `graceful` (30s) | Finish in-flight requests on SIGTERM |
 
-Secrets (JWT key, DB password, payment keys) will come from environment variables only; never commit them.
+Secrets come from environment variables only; never commit them.
+
+## Authentication flow (for the frontend)
+
+1. `POST /api/v1/auth/register` -> 201 (creates a CUSTOMER).
+2. `POST /api/v1/auth/login` -> `{accessToken, tokenType, expiresIn, refreshToken}`.
+3. Send `Authorization: Bearer <accessToken>` on protected calls (access token lives 15 minutes).
+4. On a 401 with an expired token, call `POST /api/v1/auth/refresh` with the refresh token. **Refresh tokens are
+   single-use**: store the new pair from the response and discard the old one.
+5. `POST /api/v1/auth/logout` with the refresh token ends the session.
+
+Protected so far: `GET /api/v1/users/me` (any user), `GET /api/v1/admin/users` (ADMIN).
+Public: product reads, auth endpoints, health.
+
+## Security summary
+
+* Stateless JWT (HS256, algorithm pinned, issuer and expiry verified); roles from the `roles` claim.
+* Default deny: every URL not explicitly public requires a token. Roles are never accepted from request bodies.
+* Passwords: delegating encoder (BCrypt), 10-72 characters with a letter and a digit; never logged or returned.
+* Same generic error for wrong password, unknown email, disabled and locked accounts; timing equalised.
+* Account lockout after 5 consecutive failures for 15 minutes.
+* Refresh tokens: random, stored hashed, rotated on every use; reuse of an old token revokes the whole session family.
+* Per-IP rate limit on auth endpoints with `Retry-After`; correlation id on every response.
+* Security headers (nosniff, frame deny, no-cache, referrer policy, HSTS over HTTPS, strict CSP in prod).
+* Audit log (`AUDIT` logger): register, login success/failure, lockout, refresh, token reuse, logout, rate limit.
+* CSRF is disabled on purpose because tokens travel in a header, not a cookie.
 
 ## Project structure
 
 ```
 src/main/java/backend
-  BackendApplication.java      entry point
-  config/                      AppProperties, CORS, outbound HTTP timeouts, OpenAPI
-  controller/                  HTTP layer only (no business logic)
-  service/                     business logic
-  repository/                  storage interfaces + in-memory implementation
-  model/                       domain records
-  dto/                         API request/response types
-  exception/                   ErrorCode, ApiException family, GlobalExceptionHandler
-  filter/                      CorrelationIdFilter, RequestLoggingFilter
-src/main/resources             application.yml, application-dev.yml, application-prod.yml
-docs/                          API.md, DECISIONS.md
+  BackendApplication.java
+  config/       AppProperties, CorsConfig, HttpClientConfig, InfrastructureConfig, OpenApiConfig, DevDataSeeder
+  security/     SecurityConfig, JwtConfig, entry point / access-denied handlers, rate limiter, audit logger
+  controller/   Product, Auth, User, Admin controllers (HTTP only)
+  service/      Product, User, Auth, Jwt, RefreshToken services
+  repository/   interfaces + in-memory implementations
+  model/        Product, User, Role, RefreshToken
+  dto/          request/response types
+  exception/    ErrorCode, ApiException family, GlobalExceptionHandler
+  filter/       CorrelationIdFilter, RequestLoggingFilter, RateLimitFilter
+src/main/resources   application.yml, application-dev.yml, application-prod.yml
+docs/                API.md, DECISIONS.md
 ```
 
-Layering rule: controller -> service -> repository. Controllers never touch repositories;
-entities never leave the repository layer; every file starts with a Javadoc comment.
+Layering rule: controller -> service -> repository. Every file starts with a Javadoc comment.
 
 ## Error format
 
-Every error is RFC 7807 `application/problem+json`:
-
-```json
-{
-  "type": "about:blank",
-  "title": "Resource not found",
-  "status": 404,
-  "detail": "Product not found with id 99",
-  "instance": "/api/v1/products/99",
-  "code": "RESOURCE_NOT_FOUND",
-  "traceId": "6f1c...",
-  "timestamp": "2026-11-07T09:00:00Z",
-  "errors": [{ "field": "id", "message": "must be greater than 0" }]
-}
-```
-
-`errors` appears only for validation failures. `traceId` equals the `X-Correlation-Id`
-response header and appears in every log line. Full code list: [docs/API.md](docs/API.md).
-Unexpected exceptions return a generic 500; details go to the log only.
+Every error is RFC 7807 `application/problem+json` with `code`, `traceId`, `timestamp` and, for validation, `errors[]`.
+Full list of codes: [docs/API.md](docs/API.md). Unexpected exceptions return a generic 500; details go to the log only.
 
 ## Notes for the frontend
 
-* Product endpoints moved from `/products` to **`/api/v1/products`** (response fields unchanged).
-* Send an optional `X-Correlation-Id` (8-64 chars `A-Z a-z 0-9 _ -`); otherwise the server generates one.
-* Branch on the `code` field of errors, not on message text.
+* Product endpoints live at `/api/v1/products` (moved in Phase 1).
+* **Unknown or non-public paths now return 401 (not 404) when no token is sent**; this is intentional (default deny).
+* Send an optional `X-Correlation-Id` (8-64 chars `A-Z a-z 0-9 _ -`).
+* Branch on the `code` field, not message text.
+* Token storage: keeping the refresh token in `localStorage` exposes it to XSS. A later phase can move it to an
+  HttpOnly cookie (this would require re-enabling CSRF protection).
 
-## Known limitations (Phase 1)
+## Known limitations
 
-* Not yet compiled or tested in the authoring environment (no Maven/network available there): run `mvn test` first and report any failure.
-* No Maven wrapper included; run `mvn wrapper:wrapper` if you want one.
-* No authentication yet: all endpoints are public until Phase 2.
-* Image URLs are placeholders from picsum.photos.
+* Users and tokens are in memory: everything resets on restart, and rate-limit counters are per instance.
+* Not yet compiled in the authoring environment (no Maven there): run `mvn clean test` and report failures.
+* Email verification, password reset and multi-factor authentication are not implemented yet.
+* Registration reveals whether an email is taken (409). Accepted trade-off for usability; rate limited.
+* No Maven wrapper; run `mvn wrapper:wrapper` if wanted.

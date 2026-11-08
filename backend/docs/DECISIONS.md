@@ -10,7 +10,7 @@ These were proposed before Phase 1 and used because no overrides were given. Any
 |---|---|---|---|
 | A1 | Tenancy | Multi-tenant ready (`storeId` on all entities) | 3 |
 | A2 | Roles | Customer, Vendor, Admin | 2 |
-| A3 | Auth | JWT access + refresh tokens, BCrypt; no social login | 2 |
+| A3 | Auth | JWT access + refresh tokens, BCrypt; no social login (implemented in Phase 2) | 2 |
 | A4 | Payments | Mock gateway behind an interface; PayHere adapter later | 5 |
 | A5 | Currency | LKR, configurable (the UI mock shows a rupee sign) | 3 |
 | A6 | Build | Maven, Java 21, Spring Boot 4.1.1 (taken from the project's pom) | 1 |
@@ -47,3 +47,35 @@ The project's pom uses Boot 4.1.1 (Spring Framework 7, Jackson 3). Phase 1 was f
 and then migrated: `starter-webmvc`, springdoc 3.x, new `@WebMvcTest` package, `@MockitoBean`.
 Outbound timeouts use a plain `ClientHttpRequestFactory` to avoid depending on Boot client APIs that moved between modules.
 Open point: springdoc 3.0.1 is the version confirmed for Boot 4.0; if Swagger fails on 4.1, bump `springdoc.version`.
+
+## ADR-008 JWT access tokens (HS256) via Spring's resource server (Phase 2)
+Spring Security's built-in Nimbus support signs and verifies tokens, so there is no extra JWT library and
+versions are managed by Boot. HS256 with a >= 32 char secret from the environment; the decoder pins the algorithm and
+checks issuer and expiry. Access tokens live 15 minutes. Upgrade path: RS256 with a key pair (change `JwtConfig` only).
+
+## ADR-009 Opaque rotating refresh tokens (Phase 2)
+Refresh tokens are random, stored only as SHA-256 hashes, single-use, grouped in families. Reusing a used token revokes the
+family (theft response). Chosen over long-lived JWTs because they can be revoked. Delivered in the JSON body for now;
+HttpOnly cookie delivery is an open option (would need CSRF protection back).
+
+## ADR-010 Generic login errors and lockout (Phase 2)
+Wrong password, unknown email, disabled and locked accounts return one message and status to prevent account
+enumeration; a dummy hash check equalises timing. 5 consecutive failures lock the account for 15 minutes. Trade-off: a
+locked user is not told why. Registration still returns 409 for a taken email (usability over enumeration resistance;
+mitigated by rate limiting).
+
+## ADR-011 CSRF disabled, stateless sessions (Phase 2)
+Authentication uses an Authorization header, which browsers do not attach automatically, so CSRF does not apply.
+Revisit if tokens move into cookies.
+
+## ADR-012 In-memory rate limiter (Phase 2)
+Fixed window per client IP on `/api/v1/auth/**` (10 per minute). Simple and dependency-free but per instance and
+IP-based (proxy headers are not trusted by default). Replace with Redis/bucket4j before running several instances.
+
+## ADR-013 Errors from security filters use the global handler (Phase 2)
+Filters run before Spring MVC, so 401/403/429 are produced by passing an exception to the `HandlerExceptionResolver`.
+This keeps one error format and one place (`GlobalExceptionHandler`) to maintain.
+
+## ADR-014 Roles come only from the server (Phase 2)
+Public registration always creates CUSTOMER. ADMIN/VENDOR accounts are created by trusted code only (dev seeder now,
+admin tooling later). Admin routes are protected by both a URL rule and `@PreAuthorize`.

@@ -2,6 +2,28 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com). Newest first.
 
+## [0.2.0] - 2026-11-08 - Phase 2: security and authentication
+
+### Added
+- Spring Security (stateless, default deny, CSRF off by design) with JWT resource server (HS256, Nimbus); roles from the `roles` claim.
+- Endpoints: `POST /api/v1/auth/{register,login,refresh,logout}`, `GET /api/v1/users/me`, `GET /api/v1/admin/users` (ADMIN).
+- Users with hashed passwords (delegating BCrypt encoder), password policy, normalised unique email.
+- Refresh tokens: random, stored hashed, single-use rotation, reuse detection revokes the family.
+- Account lockout (5 failures / 15 min), generic login errors, timing equalisation.
+- Per-IP rate limiting on `/api/v1/auth/**` with `Retry-After` (429).
+- `AUDIT` logger for security events; request/password/token values masked in logs and `toString()`.
+- Security headers, optional strict CSP (prod), JWT bearer scheme in Swagger.
+- 401/403 rendered by the global handler (same problem+json format, `WWW-Authenticate: Bearer`).
+- Startup validation of JWT settings (missing/short secret stops the app).
+- Dev-profile seeder with two well-known accounts.
+- Tests: end-to-end auth flow, service tests (lockout, rotation, reuse), rate-limiter unit tests.
+
+### Changed
+- `CorsConfig`: CORS is applied inside the security chain; the standalone CorsFilter registration was removed.
+- `ProductControllerTest` now runs against the full context with security; unauthenticated unknown routes return 401.
+- `pom.xml`: added security, oauth2 resource server/jose, spring-security-test.
+- `GlobalExceptionHandler`: handlers for `AccessDeniedException` (403) and `AuthenticationException` (401).
+
 ## [0.1.1] - 2026-11-07 - Aligned with Spring Boot 4.1.1
 ### Changed
 - `pom.xml` rebuilt from the project's own pom (Boot 4.1.1, `com.example:backend`): added validation, actuator and springdoc 3.0.1; JPA/PostgreSQL commented out until the DB is connected.

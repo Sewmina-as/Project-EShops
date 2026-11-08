@@ -5,7 +5,8 @@ import backend.exception.ResourceNotFoundException;
 import backend.service.ProductService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -16,17 +17,20 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Web-layer tests for {@link ProductController} together with the global error handling
- * and filters, verifying the problem+json contract end to end.
+ * Tests the product endpoints together with the real security chain, filters and global error
+ * handling (full application context, service mocked), verifying the problem+json contract.
  */
-@WebMvcTest(ProductController.class)
+@SpringBootTest
+@AutoConfigureMockMvc
 class ProductControllerTest {
 
     @Autowired
@@ -36,7 +40,7 @@ class ProductControllerTest {
     private ProductService productService;
 
     @Test
-    void listReturns200() throws Exception {
+    void listIsPublicAndReturns200() throws Exception {
         when(productService.getAllProducts()).thenReturn(List.of(
                 new ProductResponse(1L, "Test", new BigDecimal("10.00"), "u", "Cat", 4.0)));
 
@@ -72,8 +76,15 @@ class ProductControllerTest {
     }
 
     @Test
-    void wrongMethodReturns405() throws Exception {
+    void unauthenticatedWriteIsRejectedWith401() throws Exception {
         mockMvc.perform(post("/api/v1/products"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void authenticatedWrongMethodReturns405() throws Exception {
+        mockMvc.perform(post("/api/v1/products").with(jwt()))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
     }
@@ -94,7 +105,6 @@ class ProductControllerTest {
 
         mockMvc.perform(get("/api/v1/products").header("X-Correlation-Id", "trace-12345"))
                 .andExpect(status().isOk())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
-                        .header().string("X-Correlation-Id", "trace-12345"));
+                .andExpect(header().string("X-Correlation-Id", "trace-12345"));
     }
 }
