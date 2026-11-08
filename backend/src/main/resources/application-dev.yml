@@ -1,0 +1,10 @@
+# Development profile: verbose logs and Swagger UI enabled.
+logging:
+  level:
+    backend: DEBUG
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

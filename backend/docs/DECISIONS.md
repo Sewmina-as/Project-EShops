@@ -1,0 +1,49 @@
+# Decision log
+
+One entry per significant decision. Newest last. Status: Accepted unless noted.
+
+## Assumed defaults (confirm or change)
+
+These were proposed before Phase 1 and used because no overrides were given. Any can be changed.
+
+| # | Topic | Assumed default | Phase affected |
+|---|---|---|---|
+| A1 | Tenancy | Multi-tenant ready (`storeId` on all entities) | 3 |
+| A2 | Roles | Customer, Vendor, Admin | 2 |
+| A3 | Auth | JWT access + refresh tokens, BCrypt; no social login | 2 |
+| A4 | Payments | Mock gateway behind an interface; PayHere adapter later | 5 |
+| A5 | Currency | LKR, configurable (the UI mock shows a rupee sign) | 3 |
+| A6 | Build | Maven, Java 21, Spring Boot 4.1.1 (taken from the project's pom) | 1 |
+| A7 | API style | REST `/api/v1`, OpenAPI, problem+json errors | 1 |
+| A8 | Data | In-memory dummy data behind repository interfaces; Flyway migrations for PostgreSQL | 3+ |
+| A9 | Extras | Recommendation stubs, full reviews + wishlist | 5 |
+
+## ADR-001 Lowercase packages, layer-based structure (Phase 1)
+Java convention is lowercase packages and UpperCamelCase classes. Kept the original
+layer-based layout (controller/service/repository/model) and root package `backend`.
+
+## ADR-002 RFC 7807 problem+json for all errors (Phase 1)
+Spring 6 `ProblemDetail` is built in and standard. Added stable `code`, `traceId`, `timestamp`.
+Clients branch on `code`. Validation errors never echo rejected values.
+
+## ADR-003 Correlation id per request (Phase 1)
+Inbound id accepted only if it matches `^[A-Za-z0-9_-]{8,64}$` (prevents log injection), else a UUID
+is generated. Stored in MDC, response header, log pattern and error bodies.
+
+## ADR-004 Domain model separate from persistence (Phase 1)
+`Product` is a plain record; API uses `ProductResponse`. A JPA entity will be added with the DB and
+mapped, so storage details never reach services or the API contract.
+
+## ADR-005 Timeouts everywhere (Phase 1)
+Inbound: Tomcat connection/keep-alive timeouts, async request timeout. Outbound: connect 3s / read 10s
+applied through a `RestClientCustomizer`. Timeouts map to 504; unreachable upstream to 503.
+Circuit breaker / retry (Resilience4j) arrive with the first real outbound integration (Phase 5).
+
+## ADR-006 Config validated at startup (Phase 1)
+`@ConfigurationProperties` records with Bean Validation; prod profile requires explicit CORS origins.
+
+## ADR-007 Target Spring Boot 4.1.1 (Phase 1, revised)
+The project's pom uses Boot 4.1.1 (Spring Framework 7, Jackson 3). Phase 1 was first written for 3.3
+and then migrated: `starter-webmvc`, springdoc 3.x, new `@WebMvcTest` package, `@MockitoBean`.
+Outbound timeouts use a plain `ClientHttpRequestFactory` to avoid depending on Boot client APIs that moved between modules.
+Open point: springdoc 3.0.1 is the version confirmed for Boot 4.0; if Swagger fails on 4.1, bump `springdoc.version`.

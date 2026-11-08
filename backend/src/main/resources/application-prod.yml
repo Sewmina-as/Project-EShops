@@ -1,0 +1,16 @@
+# Production profile: no API docs, minimal logging, strict CORS.
+# Set APP_CORS_ALLOWED_ORIGINS (comma separated) to your real frontend origin(s).
+logging:
+  level:
+    root: WARN
+    backend: INFO
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}
