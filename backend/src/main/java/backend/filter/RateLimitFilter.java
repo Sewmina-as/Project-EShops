@@ -18,7 +18,8 @@ import java.io.IOException;
 import java.time.Duration;
 
 /**
- * Throttles {@code /api/v1/auth/**} per client IP to slow brute-force and credential-stuffing.
+ * Throttles abuse-prone public endpoints per client IP and feature: {@code /api/v1/auth/**} (brute force,
+ * credential stuffing), {@code /api/v1/newsletter/**} (mail abuse) and the password-change endpoint.
  *
  * <p>Runs before Spring Security. Over-limit requests get 429 with a {@code Retry-After} header
  * and the standard problem+json body (rendered through the global exception handler).
@@ -43,16 +44,32 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.audit = audit;
     }
 
+    /** @return the throttling bucket of the request ("auth", "newsletter", "password") or null if not limited */
+    private static String groupOf(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        if (uri.startsWith("/api/v1/auth/")) {
+            return "auth";
+        }
+        if (uri.startsWith("/api/v1/newsletter/")) {
+            return "newsletter";
+        }
+        if (uri.equals("/api/v1/users/me/password")) {
+            return "password";
+        }
+        return null;
+    }
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/v1/auth/") || "OPTIONS".equals(request.getMethod());
+        return groupOf(request) == null || "OPTIONS".equals(request.getMethod());
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String ip = request.getRemoteAddr();
-        Duration retryAfter = limiter.tryAcquire(ip);
+        // Separate bucket per feature, so newsletter sign-ups cannot use up a client's login attempts.
+        Duration retryAfter = limiter.tryAcquire(groupOf(request) + ":" + ip);
         if (!retryAfter.isZero()) {
             audit.rateLimited(ip, request.getRequestURI());
             response.setHeader("Retry-After", String.valueOf((retryAfter.toMillis() + 999) / 1000));

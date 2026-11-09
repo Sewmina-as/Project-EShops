@@ -20,10 +20,10 @@ public final class User {
     private final UUID id;
     private final String email;
     private final String fullName;
-    private final String passwordHash;
     private final Set<Role> roles;
     private final Instant createdAt;
 
+    private String passwordHash;
     private boolean enabled = true;
     private int failedLoginAttempts;
     private Instant lockedUntil;
@@ -50,8 +50,13 @@ public final class User {
         return fullName;
     }
 
-    public String getPasswordHash() {
+    public synchronized String getPasswordHash() {
         return passwordHash;
+    }
+
+    /** Replaces the stored hash (password change). Callers must also revoke the user's refresh tokens. */
+    public synchronized void setPasswordHash(String newHash) {
+        this.passwordHash = newHash;
     }
 
     public Set<Role> getRoles() {

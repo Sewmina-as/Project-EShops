@@ -97,3 +97,16 @@ app:
     free-shipping-threshold: 10000.00
     unpaid-order-ttl: 30m      # PENDING_PAYMENT orders older than this are cancelled and stock released
     expiry-check-millis: 60000 # how often the expiry job runs
+  payments:
+    # PayHere credentials (dashboard > Domains & Credentials). Required outside dev.
+    merchant-id: ${APP_PAYHERE_MERCHANT_ID:}
+    merchant-secret: ${APP_PAYHERE_MERCHANT_SECRET:}
+    sandbox: true
+    return-url: ${APP_PAYHERE_RETURN_URL:}
+    cancel-url: ${APP_PAYHERE_CANCEL_URL:}
+    notify-url: ${APP_PAYHERE_NOTIFY_URL:}   # must be publicly reachable by PayHere
+  frontend:
+    base-url: ${APP_FRONTEND_BASE_URL:}
+  bootstrap:
+    admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}      # blank = disabled
+    admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}

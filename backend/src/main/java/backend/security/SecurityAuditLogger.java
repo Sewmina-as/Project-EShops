@@ -48,6 +48,14 @@ public class SecurityAuditLogger {
         audit.info("event=LOGOUT ip={}", ip);
     }
 
+    public void passwordChanged(UUID userId, String ip) {
+        audit.info("event=PASSWORD_CHANGED userId={} ip={} action=all_sessions_revoked", userId, ip);
+    }
+
+    public void passwordChangeRejected(UUID userId, String ip) {
+        audit.warn("event=PASSWORD_CHANGE_REJECTED userId={} ip={} reason=wrong_current_password", userId, ip);
+    }
+
     public void rateLimited(String ip, String path) {
         audit.warn("event=RATE_LIMITED ip={} path={}", ip, path);
     }

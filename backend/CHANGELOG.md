@@ -2,6 +2,27 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com). Newest first.
 
+## [0.5.0] - 2026-11-08 - Phase 5: payments, reviews, wishlist, newsletter, account security
+
+### Added
+- PayHere payments: signed checkout form (`POST /payments/orders/{id}/checkout`), verified server notifications (`/payments/payhere/notify`:
+  signature, merchant id, amount, currency; idempotent; never downgrades SUCCESS), payment attempts per order, admin payment list.
+- Orders confirm automatically on successful payment; late payments on cancelled orders are recorded and flagged for refund.
+- Dev-only payment simulator that signs notifications and uses the real verification path.
+- Reviews and ratings: verified-purchase rule, one per product, edit/delete, admin moderation, public paged list, running product rating statistics.
+- Wishlist (idempotent add/remove, cap 200, inactive products hidden).
+- Newsletter with double opt-in (hashed tokens, 48 h confirmation, unsubscribe), `EmailSender` abstraction, admin subscriber list.
+- Password change (`POST /users/me/password`) that revokes all refresh tokens; audit events.
+- First-admin bootstrap from environment variables.
+- Rate limiting now has separate buckets for auth, newsletter and password change.
+- Tests: signature formulas, payment flows (forged, wrong amount, duplicate, retry, expiry), reviews and statistics, wishlist, newsletter, password change, bootstrap.
+
+### Changed
+- `User.passwordHash` is mutable; `ProductRepository.applyReviewChange`; `OrderRepository.findByOrderNumber` / `existsDeliveredPurchase`;
+  `RefreshTokenRepository.revokeAllForUser`; `OrderService.confirmPayment`.
+- New required settings outside dev: PayHere credentials/URLs and `APP_FRONTEND_BASE_URL` (startup fails fast if missing).
+- `UserController.me` uses `CurrentUser`.
+
 ## [0.4.0] - 2026-11-08 - Phase 4: cart, orders and transactions
 
 ### Added

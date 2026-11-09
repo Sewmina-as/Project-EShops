@@ -42,6 +42,23 @@ Updated every phase. Auth column becomes meaningful in Phase 2.
 | GET | `/api/v1/admin/orders` | All orders (`status`, `page`, `size`) | ADMIN | 200 | 403 |
 | GET | `/api/v1/admin/orders/{id}` | Any order | ADMIN | 200 | 404 |
 | PUT | `/api/v1/admin/orders/{id}/status` | Change status `{status, note}` | ADMIN | 200 | 404, 409 |
+| POST | `/api/v1/payments/orders/{orderId}/checkout` | Signed PayHere form fields | Bearer | 200 `PaymentCheckoutResponse` | 404, 409 |
+| GET | `/api/v1/payments/orders/{orderId}` | Payment attempts of my order | Bearer | 200 `PaymentResponse[]` | 404 |
+| POST | `/api/v1/payments/payhere/notify` | PayHere server notification (form-encoded) | Signature | 200 | 400, 404 |
+| POST | `/api/v1/dev/payments/orders/{orderId}/simulate` | Dev only: simulate PayHere (`result`) | Bearer (dev) | 204 | 404 |
+| GET | `/api/v1/admin/payments` | All payments (`status`, `page`, `size`) | ADMIN | 200 | 403 |
+| GET | `/api/v1/products/{id}/reviews` | Reviews (`sort`, `page`, `size`) | Public | 200 `PageResponse<ReviewResponse>` | 404 |
+| POST | `/api/v1/products/{id}/reviews` | Review a delivered product | Bearer | 201 | 400, 403, 404, 409 |
+| GET | `/api/v1/reviews/mine` | My reviews | Bearer | 200 | |
+| PUT | `/api/v1/reviews/{id}` | Replace my review | Bearer | 200 | 403, 404 |
+| DELETE | `/api/v1/reviews/{id}` | Delete (author or ADMIN) | Bearer | 204 | 403, 404 |
+| GET | `/api/v1/wishlist` | My wishlist | Bearer | 200 `WishlistItemResponse[]` | |
+| PUT / DELETE | `/api/v1/wishlist/{productId}` | Save / remove (idempotent) | Bearer | 204 | 404, 409 (full) |
+| POST | `/api/v1/newsletter/subscribers` | Sign up `{email}` | Public (rate limited) | 202 `{message}` | 400, 429 |
+| POST | `/api/v1/newsletter/confirm` | Confirm `{token}` | Public (rate limited) | 204 | 400 |
+| POST | `/api/v1/newsletter/unsubscribe` | Unsubscribe `{token}` | Public (rate limited) | 204 | 400 |
+| GET | `/api/v1/admin/newsletter/subscribers` | Subscribers (`status`) | ADMIN | 200 | 403 |
+| POST | `/api/v1/users/me/password` | Change password `{currentPassword, newPassword}` | Bearer | 204 | 400, 429 |
 | GET | `/actuator/health` | Health (also `/liveness`, `/readiness`) | Public | 200 | 503 |
 
 ### Product search parameters (`GET /api/v1/products`)
@@ -98,6 +115,30 @@ Responses carry `Cache-Control: public, max-age=60` (categories 300).
 `OrderResponse` contains `id`, `orderNumber`, `customerId`, `status`, `paymentMethod`, `items[]` (frozen prices), `shippingAddress`,
 `subtotal`, `shippingFee`, `total`, `currency`, `history[]` (`status`, `at`, `note`, `changedBy`), `createdAt`, `updatedAt`.
 Order statuses: `PENDING_PAYMENT`, `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED`.
+
+### Payments, reviews, newsletter payloads
+
+```json
+// POST /payments/orders/{id}/checkout  ->  PaymentCheckoutResponse
+{ "checkoutUrl": "https://sandbox.payhere.lk/pay/checkout", "method": "POST",
+  "fields": { "merchant_id": "...", "return_url": "...", "cancel_url": "...", "notify_url": "...",
+              "order_id": "SK-20261108-ABC234", "items": "...", "currency": "LKR", "amount": "2350.00",
+              "first_name": "...", "last_name": "...", "email": "...", "phone": "...", "address": "...",
+              "city": "...", "country": "Sri Lanka", "hash": "..." } }
+
+// PaymentResponse
+{ "id": "uuid", "orderId": "uuid", "status": "SUCCESS", "amount": 2350.00, "currency": "LKR",
+  "gatewayPaymentId": "320025156250", "note": null, "createdAt": "...", "updatedAt": "..." }
+
+// POST /products/{id}/reviews   { "rating": 5, "title": "Great", "comment": "Works well." }
+// ReviewResponse                { "id": "uuid", "productId": 1, "authorName": "Ada L.", "rating": 5, "title": "...", "comment": "...", ... }
+
+// POST /newsletter/subscribers  { "email": "a@b.com" }  ->  202 { "message": "If the address is valid, a confirmation email is on its way." }
+// POST /newsletter/confirm      { "token": "..." }
+// POST /users/me/password       { "currentPassword": "...", "newPassword": "..." }
+```
+
+Payment statuses: `INITIATED`, `PENDING`, `SUCCESS`, `FAILED`, `CANCELLED`, `CHARGEDBACK`. Subscriber statuses: `PENDING`, `CONFIRMED`, `UNSUBSCRIBED`.
 
 ### Admin write payloads
 

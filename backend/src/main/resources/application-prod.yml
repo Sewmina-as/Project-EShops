@@ -16,3 +16,5 @@ app:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}
   security:
     strict-csp: true
+  payments:
+    sandbox: ${APP_PAYHERE_SANDBOX:false}

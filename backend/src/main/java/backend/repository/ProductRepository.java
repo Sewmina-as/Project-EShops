@@ -38,6 +38,13 @@ public interface ProductRepository {
     /** Gives previously reserved units back (stock up, sold count down). Unknown products are ignored. */
     void releaseStock(Map<Long, Integer> quantities);
 
+    /**
+     * Atomically adjusts a product's rating statistics after a review was added (+1, rating), edited
+     * (0, new minus old) or removed (-1, minus rating). The average is recomputed from the running
+     * sum so it stays consistent with the seed values. Unknown products are ignored.
+     */
+    void applyReviewChange(Long productId, int countDelta, double ratingSumDelta);
+
     /** @return true if any product (active or not) belongs to the category */
     boolean existsByCategoryId(Long categoryId);
 

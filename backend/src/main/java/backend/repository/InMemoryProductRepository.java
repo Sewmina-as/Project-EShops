@@ -184,6 +184,18 @@ public class InMemoryProductRepository implements ProductRepository {
     }
 
     @Override
+    public synchronized void applyReviewChange(Long productId, int countDelta, double ratingSumDelta) {
+        Product p = products.get(productId);
+        if (p == null) {
+            return;
+        }
+        double sum = p.rating() * p.reviewCount() + ratingSumDelta;
+        int count = Math.max(0, p.reviewCount() + countDelta);
+        double average = count == 0 ? 0.0 : Math.min(5.0, Math.max(0.0, Math.round(sum / count * 100.0) / 100.0));
+        products.put(productId, p.withRating(average, count));
+    }
+
+    @Override
     public synchronized Product insert(Product product) {
         Product stored = product.withId(sequence.incrementAndGet());
         products.put(stored.id(), stored);

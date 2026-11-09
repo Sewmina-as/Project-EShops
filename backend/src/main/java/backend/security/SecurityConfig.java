@@ -67,6 +67,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                        // Public by nature: PayHere's server callback (verified by signature) and newsletter opt-in.
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/payments/payhere/notify",
+                                "/api/v1/newsletter/subscribers", "/api/v1/newsletter/confirm",
+                                "/api/v1/newsletter/unsubscribe").permitAll()
+                        // Reviews are public to read.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/products/*/reviews").permitAll()
                         // Health probes for load balancers / containers.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         // API docs (the endpoints are switched off entirely in prod).

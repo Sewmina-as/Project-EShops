@@ -135,3 +135,43 @@ same body returns the original order; same key + different body is a 409; a fail
 ## ADR-027 Order state machine and traceability (Phase 4)
 Allowed moves are enforced in one place (`OrderStatus.canTransitionTo`). Every change is appended to the order's history with time,
 note and actor (user id, or none for the system), and logged to the `AUDIT` logger.
+
+## ADR-028 Phase 5 scope split (Phase 5)
+Vendor stores and per-vendor order splitting were moved to their own phase (6). They change the order model and several API shapes
+from Phase 4, so mixing them with payments would have made both harder to review. Phase 5 therefore delivers payments, reviews,
+wishlist, newsletter, password change and the first-admin bootstrap. Hardening/Docker/database is Phase 7.
+
+## ADR-029 Payments stay keyed to the order (Phase 5)
+A payment belongs to one order (PayHere `order_id` is our order number). When vendor splitting arrives, shipments will live
+inside the order, so the customer still pays once and no payment code has to change.
+
+## ADR-030 Never trust the browser redirect; verify the server notification (Phase 5)
+An order is confirmed only by a notification whose MD5 signature (constant-time compare), merchant id, order reference, amount and
+currency all match our records. Duplicates are harmless (SUCCESS is never downgraded, confirming is idempotent). The merchant secret
+and the checkout hash are computed on the server only.
+
+## ADR-031 Late payments are recorded, not lost (Phase 5)
+If money arrives for an order that already expired or was cancelled, the stock is not re-reserved; the payment is stored with a
+"refund required" note and an audit event, and appears in the admin payment list.
+
+## ADR-032 Payment simulation only in dev (Phase 5)
+`DevPaymentSimulator` and its controller exist only under `@Profile("dev")`. They build a genuinely signed notification and call the same
+handler as PayHere, so the verification code is exercised without a PayHere account. Credentials for real sandbox use come from environment variables.
+
+## ADR-033 Reviews need a delivered purchase; statistics are kept incrementally (Phase 5)
+Only customers with a DELIVERED order containing the product may review (verified purchase), once per product. The product's average
+and count are updated from a running sum on each change, so seed ratings remain a baseline. Rounding is to 2 decimals; a recompute
+from the review table is the long-term (database) approach.
+
+## ADR-034 Newsletter: double opt-in, hashed tokens, POST confirmations (Phase 5)
+Nobody is subscribed without confirming; sign-up answers identically for known and unknown addresses; tokens are stored as SHA-256 hashes;
+links go to the storefront which POSTs the token, so mail scanners that open links cannot confirm or unsubscribe anyone. Email delivery
+sits behind `EmailSender`: dev logs the message, other profiles currently send nothing until a real provider is added.
+
+## ADR-035 Password change revokes all refresh tokens (Phase 5)
+Changing the password requires the current one and signs the user out of every session. Access tokens are stateless and remain valid until
+they expire (15 minutes); a token deny-list is a possible hardening step if this window is unacceptable.
+
+## ADR-036 First admin from the environment (Phase 5)
+Public registration only creates customers, so production needs a way to get its first administrator: optional
+`APP_BOOTSTRAP_ADMIN_*` variables create one at startup if none exists. It is a bootstrap aid, not a user-management feature.

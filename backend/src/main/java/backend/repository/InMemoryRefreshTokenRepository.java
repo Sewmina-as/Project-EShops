@@ -44,4 +44,9 @@ public class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
     public void revokeFamily(UUID familyId) {
         byHash.replaceAll((hash, token) -> token.familyId().equals(familyId) ? token.asRevoked() : token);
     }
+
+    @Override
+    public void revokeAllForUser(UUID userId) {
+        byHash.replaceAll((hash, token) -> token.userId().equals(userId) ? token.asRevoked() : token);
+    }
 }

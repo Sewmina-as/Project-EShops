@@ -87,6 +87,11 @@ public class RefreshTokenService {
         repository.findByHash(hash(rawToken)).ifPresent(t -> repository.revokeFamily(t.familyId()));
     }
 
+    /** Revokes every refresh token of the user, ending all of their sessions. */
+    public void revokeAllForUser(UUID userId) {
+        repository.revokeAllForUser(userId);
+    }
+
     /** Revokes a family directly (e.g. when the owning user is no longer allowed to sign in). */
     public void revokeFamily(UUID familyId) {
         repository.revokeFamily(familyId);

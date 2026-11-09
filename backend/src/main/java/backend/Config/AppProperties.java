@@ -27,6 +27,9 @@ import java.util.List;
  * @param security   authentication, token and abuse-protection settings (Phase 2)
  * @param catalog    storefront catalog settings (Phase 3)
  * @param orders     cart, pricing and order settings (Phase 4)
+ * @param payments   PayHere payment gateway settings (Phase 5)
+ * @param frontend   storefront details used in emails (Phase 5)
+ * @param bootstrap  optional first-admin creation (Phase 5)
  */
 @Validated
 @ConfigurationProperties(prefix = "app")
@@ -35,7 +38,10 @@ public record AppProperties(
         @Valid @NotNull HttpClient httpClient,
         @Valid @NotNull Security security,
         @Valid @NotNull Catalog catalog,
-        @Valid @NotNull Orders orders) {
+        @Valid @NotNull Orders orders,
+        @Valid @NotNull Payments payments,
+        @Valid @NotNull Frontend frontend,
+        @Valid @NotNull Bootstrap bootstrap) {
 
     /**
      * CORS settings.
@@ -93,6 +99,44 @@ public record AppProperties(
             @NotNull @DecimalMin("0") BigDecimal freeShippingThreshold,
             @NotNull Duration unpaidOrderTtl,
             @Min(1000) long expiryCheckMillis) {
+    }
+
+    /**
+     * PayHere settings. Merchant id and secret come from the PayHere dashboard (sandbox and live differ).
+     * They are required outside dev, so a missing value stops startup.
+     *
+     * @param merchantId     PayHere merchant id
+     * @param merchantSecret PayHere merchant secret; signs payments and verifies notifications; never expose it
+     * @param sandbox        true = sandbox.payhere.lk, false = live
+     * @param returnUrl      storefront page the customer returns to after paying
+     * @param cancelUrl      storefront page the customer returns to after cancelling
+     * @param notifyUrl      PUBLIC url of {@code /api/v1/payments/payhere/notify} that PayHere calls (use a tunnel such as ngrok locally)
+     */
+    public record Payments(
+            @NotBlank String merchantId,
+            @NotBlank String merchantSecret,
+            boolean sandbox,
+            @NotBlank String returnUrl,
+            @NotBlank String cancelUrl,
+            @NotBlank String notifyUrl) {
+    }
+
+    /**
+     * Storefront details.
+     *
+     * @param baseUrl origin of the Next.js site, used to build links in emails (no trailing slash)
+     */
+    public record Frontend(@NotBlank String baseUrl) {
+    }
+
+    /**
+     * Optional creation of the first administrator at startup (only if no ADMIN exists yet).
+     * Leave both blank to disable. Change the password immediately after the first login.
+     *
+     * @param adminEmail    email of the first admin
+     * @param adminPassword initial password (at least 10 characters)
+     */
+    public record Bootstrap(String adminEmail, String adminPassword) {
     }
 
     /**

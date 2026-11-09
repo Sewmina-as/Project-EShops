@@ -61,6 +61,20 @@ public class UserService {
         return user;
     }
 
+    /**
+     * Replaces a user's password (hashes it and stores the user).
+     *
+     * @throws BadRequestException if the password exceeds BCrypt's byte limit
+     */
+    public void setPassword(User user, String rawPassword) {
+        if (rawPassword.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new BadRequestException("Password must be at most 72 bytes long.");
+        }
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.resetFailedLogins();
+        userRepository.save(user);
+    }
+
     public Optional<User> findByEmail(String email) {
         return userRepository.findByEmail(normalizeEmail(email));
     }

@@ -68,6 +68,12 @@ public record Product(
                 reviewCount, newStock, newSoldCount, featured, active, createdAt, updatedAt);
     }
 
+    /** @return a copy with a new average rating and review count (used when reviews change) */
+    public Product withRating(double newRating, int newReviewCount) {
+        return new Product(id, name, description, brand, price, originalPrice, categoryId, imageUrl, newRating,
+                newReviewCount, stock, soldCount, featured, active, createdAt, updatedAt);
+    }
+
     /** @return a copy carrying the given id (used when the repository assigns ids) */
     public Product withId(Long newId) {
         return new Product(newId, name, description, brand, price, originalPrice, categoryId, imageUrl, rating,

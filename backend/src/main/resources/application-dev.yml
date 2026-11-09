@@ -14,3 +14,14 @@ app:
     jwt:
       # DEV ONLY fallback so the app starts without setup. Never used in prod.
       secret: ${APP_JWT_SECRET:dev-only-secret-do-not-use-in-prod-0123456789abcdef}
+  # DEV ONLY dummy PayHere values: payments are simulated through /api/v1/dev/payments/** and
+  # signed with this fake secret. For real sandbox payments set the APP_PAYHERE_* variables.
+  payments:
+    merchant-id: ${APP_PAYHERE_MERCHANT_ID:1200000}
+    merchant-secret: ${APP_PAYHERE_MERCHANT_SECRET:dev-only-payhere-secret-not-real}
+    sandbox: true
+    return-url: ${APP_PAYHERE_RETURN_URL:http://localhost:3000/orders/payment/return}
+    cancel-url: ${APP_PAYHERE_CANCEL_URL:http://localhost:3000/orders/payment/cancel}
+    notify-url: ${APP_PAYHERE_NOTIFY_URL:http://localhost:8080/api/v1/payments/payhere/notify}
+  frontend:
+    base-url: http://localhost:3000

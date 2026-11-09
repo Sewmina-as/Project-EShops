@@ -21,4 +21,7 @@ public interface RefreshTokenRepository {
 
     /** Revokes every token in the rotation chain. */
     void revokeFamily(UUID familyId);
+
+    /** Revokes every token of the user (password change: signs the user out everywhere). */
+    void revokeAllForUser(UUID userId);
 }

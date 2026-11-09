@@ -63,6 +63,17 @@ public class ProductService {
         return ProductResponse.from(p, categoryOf(p), currency);
     }
 
+    /** Public views of the given products in the given order; missing or inactive products are skipped. */
+    public List<ProductResponse> getPublicByIds(List<Long> ids) {
+        Map<Long, Category> cats = categoryMap();
+        return ids.stream()
+                .map(products::findById)
+                .flatMap(Optional::stream)
+                .filter(Product::active)
+                .map(p -> ProductResponse.from(p, cats.get(p.categoryId()), currency))
+                .toList();
+    }
+
     /** Featured products, most popular first. */
     public List<ProductResponse> featured(int limit) {
         return topN(new ProductSearchQuery(null, null, null, null, null, true, false, true, ProductSort.POPULAR, 0, limit));
