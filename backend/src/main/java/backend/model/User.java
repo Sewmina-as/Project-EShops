@@ -20,7 +20,7 @@ public final class User {
     private final UUID id;
     private final String email;
     private final String fullName;
-    private final Set<Role> roles;
+    private volatile Set<Role> roles;
     private final Instant createdAt;
 
     private String passwordHash;
@@ -61,6 +61,22 @@ public final class User {
 
     public Set<Role> getRoles() {
         return roles;
+    }
+
+    /** Grants a role. It reaches access tokens issued after the user's next login or token refresh. */
+    public synchronized void addRole(Role role) {
+        EnumSet<Role> updated = EnumSet.noneOf(Role.class);
+        updated.addAll(roles);
+        updated.add(role);
+        roles = Collections.unmodifiableSet(updated);
+    }
+
+    /** Removes a role. */
+    public synchronized void removeRole(Role role) {
+        EnumSet<Role> updated = EnumSet.noneOf(Role.class);
+        updated.addAll(roles);
+        updated.remove(role);
+        roles = Collections.unmodifiableSet(updated);
     }
 
     public Instant getCreatedAt() {

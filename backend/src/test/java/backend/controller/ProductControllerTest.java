@@ -44,7 +44,7 @@ class ProductControllerTest {
     @Test
     void listIsPublicAndReturnsPageEnvelope() throws Exception {
         ProductResponse p = new ProductResponse(1L, "Test", null, null, new BigDecimal("10.00"), null, null, "LKR",
-                "u", 1L, "Cat", "cat", 4.0, 3, true, false);
+                "u", 1L, "Cat", "cat", 4.0, 3, true, false, "ShopKart", null);
         when(productService.searchPublic(any())).thenReturn(PageResponse.of(List.of(p), 0, 12, 1));
 
         mockMvc.perform(get("/api/v1/products"))

@@ -75,6 +75,18 @@ public class UserService {
         userRepository.save(user);
     }
 
+    /** Grants a role and stores the user. */
+    public void addRole(User user, Role role) {
+        user.addRole(role);
+        userRepository.save(user);
+    }
+
+    /** Removes a role and stores the user. */
+    public void removeRole(User user, Role role) {
+        user.removeRole(role);
+        userRepository.save(user);
+    }
+
     public Optional<User> findByEmail(String email) {
         return userRepository.findByEmail(normalizeEmail(email));
     }

@@ -1,6 +1,7 @@
 package backend.repository;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 /**
  * Everything the repository needs to find one page of products. Null filter fields mean "no filter".
@@ -16,6 +17,7 @@ import java.math.BigDecimal;
  * @param sort        sort order
  * @param page        zero-based page index
  * @param size        page size
+ * @param storeId     restrict to one store's products (null = any seller)
  */
 public record ProductSearchQuery(
         String q,
@@ -28,5 +30,6 @@ public record ProductSearchQuery(
         Boolean active,
         ProductSort sort,
         int page,
-        int size) {
+        int size,
+        UUID storeId) {
 }

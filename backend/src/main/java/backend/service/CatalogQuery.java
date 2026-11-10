@@ -18,5 +18,6 @@ public record CatalogQuery(
         boolean inStockOnly,
         ProductSort sort,
         int page,
-        int size) {
+        int size,
+        String storeSlug) {
 }

@@ -76,7 +76,7 @@ public class InMemoryProductRepository implements ProductRepository {
         products.put(id, new Product(id, name, "Dummy description for " + name + ".", brand,
                 new BigDecimal(price), original == null ? null : new BigDecimal(original), categoryId,
                 "https://picsum.photos/seed/shopkart-" + id + "/400/400", rating, reviews, stock, sold,
-                featured, active, created, created));
+                featured, active, created, created, null));
     }
 
     @Override
@@ -104,6 +104,9 @@ public class InMemoryProductRepository implements ProductRepository {
                 return false;
             }
             if (q.categoryId() != null && !q.categoryId().equals(p.categoryId())) {
+                return false;
+            }
+            if (q.storeId() != null && !q.storeId().equals(p.storeId())) {
                 return false;
             }
             if (q.minPrice() != null && p.price().compareTo(q.minPrice()) < 0) {
@@ -181,6 +184,20 @@ public class InMemoryProductRepository implements ProductRepository {
                 products.put(p.id(), p.withStock(p.stock() + e.getValue(), Math.max(0, p.soldCount() - e.getValue())));
             }
         }
+    }
+
+    @Override
+    public synchronized int deactivateByStore(java.util.UUID storeId, Instant now) {
+        int changed = 0;
+        for (Product p : new ArrayList<>(products.values())) {
+            if (storeId.equals(p.storeId()) && p.active()) {
+                products.put(p.id(), new Product(p.id(), p.name(), p.description(), p.brand(), p.price(),
+                        p.originalPrice(), p.categoryId(), p.imageUrl(), p.rating(), p.reviewCount(), p.stock(),
+                        p.soldCount(), p.featured(), false, p.createdAt(), now, p.storeId()));
+                changed++;
+            }
+        }
+        return changed;
     }
 
     @Override

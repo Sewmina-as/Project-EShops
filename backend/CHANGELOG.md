@@ -2,6 +2,24 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com). Newest first.
 
+## [0.6.0] - 2026-11-08 - Phase 6: vendor stores and per-vendor shipments
+
+### Added
+- Vendor stores: application, admin approval queue, rejection with resubmission, suspension and reinstatement; public store lookup; `GET /products?store=<slug>`.
+- `VENDOR` role granted on approval and removed on suspension/rejection (with product hiding and sign-out); every vendor operation also checks the store is ACTIVE.
+- Vendor product management (`/vendor/products`) scoped strictly to the vendor's own store; products carry `storeId`, responses carry `soldBy` and `storeSlug`.
+- Order splitting: one order and one payment with one shipment per seller; shipments inside the order (same optimistic lock), tracking numbers, per-shipment history.
+- Vendor order work (`/vendor/orders`): own shipments only, minimal customer data; shipment status changes with rules; admin shipment endpoint.
+- Order status derived from shipment statuses (`OrderStatus.derive`); vendor cancellation releases only that shipment's stock and flags partial refunds for paid orders.
+- Vendors cannot review their own products; checkout refuses products of non-active stores.
+- Dev seed: `vendor@shopkart.local` with an approved demo store and two products.
+- Tests: derivation rules, store life cycle and roles, vendor product isolation, end-to-end order splitting (payment once, per-vendor fulfilment, cancellations, suspension).
+
+### Changed
+- `OrderResponse` gains `shipments[]`; `ProductResponse` gains `soldBy`, `storeSlug`; `AdminProductResponse` gains `storeId`, `storeName`.
+- `Product`/`OrderItem` gain `storeId`; `Order` gains `shipments`; `User` roles can change at runtime.
+- Order-level transitions now apply to every shipment that can make the move (single-seller orders behave exactly as before).
+
 ## [0.5.0] - 2026-11-08 - Phase 5: payments, reviews, wishlist, newsletter, account security
 
 ### Added

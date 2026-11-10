@@ -8,8 +8,8 @@ These were proposed before Phase 1 and used because no overrides were given. Any
 
 | # | Topic | Assumed default | Phase affected |
 |---|---|---|---|
-| A1 | Tenancy | Multi-tenant ready (`storeId` on all entities); deferred to Phase 5 (see ADR-021) | 5 |
-| A2 | Roles | Customer, Vendor, Admin | 2 |
+| A1 | Tenancy | Multi-tenant ready (`storeId` on products and order items); implemented in Phase 6 (see ADR-037) | 6 |
+| A2 | Roles | Customer, Vendor, Admin (VENDOR granted by store approval, Phase 6) | 2 |
 | A3 | Auth | JWT access + refresh tokens, BCrypt; no social login (implemented in Phase 2) | 2 |
 | A4 | Payments | Mock gateway behind an interface; PayHere adapter later | 5 |
 | A5 | Currency | LKR, configurable via `app.catalog.currency` (implemented in Phase 3) | 3 |
@@ -175,3 +175,31 @@ they expire (15 minutes); a token deny-list is a possible hardening step if this
 ## ADR-036 First admin from the environment (Phase 5)
 Public registration only creates customers, so production needs a way to get its first administrator: optional
 `APP_BOOTSTRAP_ADMIN_*` variables create one at startup if none exists. It is a bootstrap aid, not a user-management feature.
+
+## ADR-037 Shipments inside the order, one payment (Phase 6)
+Order splitting is modelled as shipments inside a single order rather than several orders. The customer pays once (payment code unchanged,
+ADR-029), sees one order with several shipments, and a vendor update and an admin update are protected by the same optimistic lock because
+the shipments are part of the order aggregate. The order's own status is derived from its shipments (`OrderStatus.derive`), so it can never
+disagree with them. Single-seller orders behave exactly as in Phase 4.
+
+## ADR-038 Order-level actions apply to all shipments, vendor actions to one (Phase 6)
+Payment confirmation, customer cancellation, expiry and the admin order status endpoint move every shipment that can make the move; vendors and
+the admin shipment endpoint move exactly one. Cancelling a whole order is refused once any shipment has shipped (cancel the rest individually).
+Moving a shipment to CONFIRMED/PENDING_PAYMENT is never allowed (only payment does that), so a vendor cannot "confirm" an unpaid order.
+
+## ADR-039 Role grants follow approval; every vendor call re-checks the store (Phase 6)
+The VENDOR role is added when an administrator approves a store and removed when it is suspended or rejected (with product hiding and refresh-token
+revocation). Because access tokens are stateless and keep their old roles until they expire, vendor services additionally require the caller's store to be
+ACTIVE, so a suspension takes effect immediately.
+
+## ADR-040 Vendors get the minimum customer data (Phase 6)
+Vendors see their own items, shipment status and the delivery name, phone, address and note, but never the customer's account id or email, other sellers'
+items, payment data or order totals.
+
+## ADR-041 Shipping is per order, no payouts yet (Phase 6)
+Shipping is charged once per order and stays with the platform. Commission, payouts and settlement reports are out of scope; vendors see shipment subtotals.
+A paid shipment cancelled by a vendor is flagged for a partial refund (order history + audit log); the refund itself is manual in the PayHere dashboard.
+
+## ADR-042 One store per user, one seller per product, products hidden on suspension (Phase 6)
+A user owns at most one store and a product has exactly one seller (or the platform). Suspension hides all of the store's products; reinstating does not
+silently republish them, the vendor re-enables them. Vendors cannot review their own products.

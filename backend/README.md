@@ -1,7 +1,7 @@
 # ShopKart Backend
 
 Spring Boot REST API for the ShopKart storefront (Next.js frontend).
-**Current version: 0.5.0 - Phase 5 complete (payments, reviews, wishlist, newsletter, account security)** - see [CHANGELOG.md](CHANGELOG.md).
+**Current version: 0.6.0 - Phase 6 complete (vendor stores and per-vendor shipments)** - see [CHANGELOG.md](CHANGELOG.md).
 
 ## Delivery phases
 
@@ -12,8 +12,8 @@ Spring Boot REST API for the ShopKart storefront (Next.js frontend).
 | 3 | Catalog: products, categories, banners, search, pagination | Done |
 | 4 | Cart, orders, transaction management | Done |
 | 5 | PayHere payments, reviews and ratings, wishlist, newsletter, password change, admin bootstrap | Done |
-| 6 | Vendor stores, vendor product/order management, per-vendor shipments (order splitting) | Next |
-| 7 | Hardening, observability, Docker, database (PostgreSQL + Flyway) | Planned |
+| 6 | Vendor stores, vendor product/order management, per-vendor shipments (order splitting) | Done |
+| 7 | Hardening, observability, Docker, database (PostgreSQL + Flyway) | Next |
 
 ## Tech stack
 
@@ -38,6 +38,7 @@ mvn clean test           # all tests
 |---|---|---|
 | `admin@shopkart.local` | `ChangeMe!12345` | ADMIN, CUSTOMER |
 | `customer@shopkart.local` | `ChangeMe!12345` | CUSTOMER |
+| `vendor@shopkart.local` | `ChangeMe!12345` | CUSTOMER, VENDOR (owns the approved "Demo Vendor Store" with 2 products) |
 
 Never run the `dev` profile in production: it seeds these public accounts and uses a built-in dev signing key.
 
@@ -171,6 +172,31 @@ Unsubscribe works the same way (`/newsletter/unsubscribe`). In dev the "email" i
 
 **First admin in production**: set `APP_BOOTSTRAP_ADMIN_EMAIL` and `APP_BOOTSTRAP_ADMIN_PASSWORD` (>= 10 chars) once; the admin is created if none exists. Change the password immediately and remove the variables.
 
+## Vendors and order splitting (Phase 6)
+
+**Becoming a vendor**
+1. A signed-in customer applies: `POST /api/v1/vendor/store` `{name, description}` (store `PENDING`, one store per user, URL slug derived from the name).
+2. An administrator approves: `PUT /api/v1/admin/stores/{id}/status` `{"status":"ACTIVE"}` (queue: `GET /api/v1/admin/stores?status=PENDING`).
+   The owner gets the `VENDOR` role **in tokens issued after approval**, so the frontend must refresh the token or log in again.
+3. Rejected stores can be edited by the owner (`PUT /api/v1/vendor/store`), which resubmits them. Suspending or rejecting a store removes the role,
+   hides all of its products and signs the owner out; reinstating restores access but products stay hidden until the vendor re-enables them.
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `POST/GET/PUT /api/v1/vendor/store` | any signed-in user | Apply, see approval status, edit profile |
+| `GET /api/v1/stores/{slug}` | public | Store page data (active stores only); products via `GET /api/v1/products?store={slug}` |
+| `GET/POST/PUT/DELETE /api/v1/vendor/products` | VENDOR | Manage own products (DELETE = deactivate). Other sellers' products look like 404 |
+| `GET /api/v1/vendor/orders`, `/{orderId}` | VENDOR | Own shipments; only own items and the delivery details needed to ship |
+| `PUT /api/v1/vendor/orders/{orderId}/shipments/{shipmentId}/status` | VENDOR | `PROCESSING`, `SHIPPED` (optional `trackingNumber`), `DELIVERED`, `CANCELLED` |
+| `GET /api/v1/admin/stores`, `PUT /api/v1/admin/stores/{id}/status` | ADMIN | Approve / reject / suspend / reinstate |
+| `PUT /api/v1/admin/orders/{id}/shipments/{shipmentId}/status` | ADMIN | Move any shipment (e.g. the platform's own) |
+
+**How splitting works**: one checkout creates **one order and one payment**, with **one shipment per seller** (products without a store belong to the platform, "ShopKart").
+Order-level actions (payment confirmation, customer cancellation, admin status change) apply to all shipments. Each seller moves only their own shipment, and the order's status follows:
+`DELIVERED` when all are delivered, `SHIPPED` when all have shipped, `PROCESSING` as soon as any is being prepared, otherwise `CONFIRMED`. Cancelled shipments are ignored unless all are cancelled.
+Shipping is charged once per order (not per vendor). A vendor cancelling a shipment returns only that shipment's stock; if the order was already paid online it is flagged "Partial refund required" in the order history and audit log.
+Vendors never see the customer's account or email, other sellers' items, payment data or order totals. Vendors cannot review their own products.
+
 ## Security summary
 
 * Stateless JWT (HS256, algorithm pinned, issuer and expiry verified); roles from the `roles` claim.
@@ -191,11 +217,11 @@ src/main/java/backend
   BackendApplication.java
   config/       AppProperties, CorsConfig, HttpClientConfig, InfrastructureConfig, OpenApiConfig, DevDataSeeder
   security/     SecurityConfig, JwtConfig, entry point / access-denied handlers, rate limiter, audit logger
-  controller/   Product, Category, Banner, Cart, Order, Payment, Review, Wishlist, Newsletter, Auth, User + Admin* (+ Dev*) controllers
+  controller/   Product, Category, Banner, Store, Cart, Order, Payment, Review, Wishlist, Newsletter, Auth, User + Vendor* + Admin* (+ Dev*) controllers
   service/      Product, Category, Banner, Cart, Order, Pricing, Payment (+ PayHereSigner), Review, Wishlist, Newsletter (+ EmailSender),
-                Account, User, Auth, Jwt, RefreshToken services + expiry scheduler
+                Store, VendorProduct, VendorOrder, Account, User, Auth, Jwt, RefreshToken services + expiry scheduler
   repository/   interfaces + in-memory implementations (with seed data)
-  model/        Product, Category, Banner, Cart, Order (+ items, status, address), Payment, Review, WishlistItem, NewsletterSubscriber, User, Role, RefreshToken
+  model/        Product, Category, Banner, Cart, Order (+ items, shipments, status, address), Store, Payment, Review, WishlistItem, NewsletterSubscriber, User, Role, RefreshToken
   dto/          request/response types, PageResponse, ValidationPatterns
   util/         Slugs
   exception/    ErrorCode, ApiException family, GlobalExceptionHandler
@@ -219,6 +245,9 @@ Full list of codes: [docs/API.md](docs/API.md). Unexpected exceptions return a g
   block checkout while `hasIssues` is true. Guest carts: keep them in the browser and send them to `POST /cart/merge` after login.
 * Order and cart responses are never cached (`no-store`).
 * Pay online: after placing an `ONLINE` order call `POST /payments/orders/{id}/checkout`, then create a form (`method=POST`, `action=checkoutUrl`, one hidden input per `fields` entry) and submit it. On return, poll `GET /orders/{id}` until the status is `CONFIRMED`.
+* Products now carry `soldBy` (store name or "ShopKart") and `storeSlug` (null for the platform): show "Sold by" and link to `/store/{slug}` (`GET /stores/{slug}`, products via `?store={slug}`).
+* Orders now contain `shipments[]` (`soldBy`, `status`, `trackingNumber`, `items`, `history`): show one tracking block per shipment. The top-level `items` list is unchanged.
+* "Become a seller": after an admin approves the store, refresh the access token (`/auth/refresh`) or log in again to get the `VENDOR` role, then use `/vendor/**`.
 * Product pages: `rating`/`reviewCount` are on the product; load reviews from `/products/{id}/reviews`. Show the review form only to customers with a delivered order (the API answers 403 otherwise).
 * Newsletter pages needed in Next.js: `/newsletter/confirm` and `/newsletter/unsubscribe` read `?token=` and POST it to the API.
 * Product endpoints live at `/api/v1/products` (moved in Phase 1).
@@ -235,7 +264,9 @@ Full list of codes: [docs/API.md](docs/API.md). Unexpected exceptions return a g
 ## Known limitations
 
 * Seed products start with made-up ratings; real reviews move them from there.
-* Orders are not yet split per vendor: products have no store until vendor onboarding (Phase 6), so one order = one shipment.
+* No vendor payouts, commission or settlement reports yet: vendors see their shipment subtotals only. Shipping revenue stays with the platform.
+* Partial refunds for cancelled paid shipments are flagged, not executed (refunds are done in the PayHere dashboard).
+* A product has exactly one seller (no multi-seller listings); a store belongs to one user (no staff accounts).
 * **No email provider yet**: outside dev, newsletter emails are not delivered (`NoopEmailSender`). Add an SMTP/SES `EmailSender` before going live.
 * Payments: no refunds API yet (refunds are done in the PayHere dashboard; the admin payment list shows what needs one). MD5 signatures are mandated by PayHere.
   Consider restricting the notify endpoint to PayHere's IP ranges at the proxy.

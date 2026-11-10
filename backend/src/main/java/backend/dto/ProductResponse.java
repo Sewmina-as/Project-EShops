@@ -15,6 +15,8 @@ import java.math.BigDecimal;
  * @param categorySlug category slug for links such as {@code /category/electronics}
  * @param discountPercent whole-number discount, null when not discounted
  * @param currency     ISO-4217 code of all prices
+ * @param soldBy       seller display name ("ShopKart" for the platform's own products)
+ * @param storeSlug    slug of the selling store for links such as {@code /store/acme}, null for the platform
  */
 public record ProductResponse(
         Long id,
@@ -32,13 +34,15 @@ public record ProductResponse(
         double rating,
         int reviewCount,
         boolean inStock,
-        boolean featured) {
+        boolean featured,
+        String soldBy,
+        String storeSlug) {
 
     /** Maps a product (and its category, which may be null if data is inconsistent). */
-    public static ProductResponse from(Product p, Category c, String currency) {
+    public static ProductResponse from(Product p, Category c, String currency, String soldBy, String storeSlug) {
         return new ProductResponse(p.id(), p.name(), p.description(), p.brand(), p.price(), p.originalPrice(),
                 p.discountPercent(), currency, p.imageUrl(), p.categoryId(),
                 c == null ? null : c.name(), c == null ? null : c.slug(),
-                p.rating(), p.reviewCount(), p.inStock(), p.featured());
+                p.rating(), p.reviewCount(), p.inStock(), p.featured(), soldBy, storeSlug);
     }
 }

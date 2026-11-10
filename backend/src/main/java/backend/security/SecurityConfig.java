@@ -62,6 +62,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/products", "/api/v1/products/**",
                                 "/api/v1/categories", "/api/v1/categories/**",
+                                "/api/v1/stores/*",
                                 "/api/v1/banners").permitAll()
                         // Public auth endpoints (rate limited by RateLimitFilter).
                         .requestMatchers(HttpMethod.POST,
@@ -79,6 +80,10 @@ public class SecurityConfig {
                         // API docs (the endpoints are switched off entirely in prod).
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        // Store application: any signed-in user (an applicant has no VENDOR role yet).
+                        .requestMatchers("/api/v1/vendor/store").authenticated()
+                        // Everything else for vendors needs the VENDOR role (services also check the store is ACTIVE).
+                        .requestMatchers("/api/v1/vendor/**").hasRole("VENDOR")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt

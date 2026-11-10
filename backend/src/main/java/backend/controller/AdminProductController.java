@@ -54,12 +54,13 @@ public class AdminProductController {
     public PageResponse<AdminProductResponse> list(
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @Pattern(regexp = "^[a-z0-9]+(-[a-z0-9]+)*$") @Size(max = 80) String category,
+            @RequestParam(required = false) @Pattern(regexp = "^[a-z0-9]+(-[a-z0-9]+)*$") @Size(max = 80) String store,
             @RequestParam(required = false) Boolean active,
             @RequestParam(defaultValue = "NEWEST") ProductSort sort,
             @RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return productService.searchAdmin(
-                new CatalogQuery(q, category, null, null, null, null, false, sort, page, size), active);
+                new CatalogQuery(q, category, null, null, null, null, false, sort, page, size, store), active);
     }
 
     @GetMapping("/{id}")

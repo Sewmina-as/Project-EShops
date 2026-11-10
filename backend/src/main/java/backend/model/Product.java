@@ -3,6 +3,7 @@ package backend.model;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Domain model for a catalog product.
@@ -27,6 +28,7 @@ import java.time.Instant;
  * @param active       visible in the public catalog
  * @param createdAt    creation time
  * @param updatedAt    last change time
+ * @param storeId      selling store, or null when the platform itself sells the product
  */
 public record Product(
         Long id,
@@ -44,7 +46,8 @@ public record Product(
         boolean featured,
         boolean active,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        UUID storeId) {
 
     /** @return true when at least one unit is available */
     public boolean inStock() {
@@ -65,18 +68,18 @@ public record Product(
     /** @return a copy with new stock and sold-count values (used by stock reservation and release) */
     public Product withStock(int newStock, int newSoldCount) {
         return new Product(id, name, description, brand, price, originalPrice, categoryId, imageUrl, rating,
-                reviewCount, newStock, newSoldCount, featured, active, createdAt, updatedAt);
+                reviewCount, newStock, newSoldCount, featured, active, createdAt, updatedAt, storeId);
     }
 
     /** @return a copy with a new average rating and review count (used when reviews change) */
     public Product withRating(double newRating, int newReviewCount) {
         return new Product(id, name, description, brand, price, originalPrice, categoryId, imageUrl, newRating,
-                newReviewCount, stock, soldCount, featured, active, createdAt, updatedAt);
+                newReviewCount, stock, soldCount, featured, active, createdAt, updatedAt, storeId);
     }
 
     /** @return a copy carrying the given id (used when the repository assigns ids) */
     public Product withId(Long newId) {
         return new Product(newId, name, description, brand, price, originalPrice, categoryId, imageUrl, rating,
-                reviewCount, stock, soldCount, featured, active, createdAt, updatedAt);
+                reviewCount, stock, soldCount, featured, active, createdAt, updatedAt, storeId);
     }
 }

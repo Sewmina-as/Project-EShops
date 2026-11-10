@@ -2,9 +2,11 @@ package backend.repository;
 
 import backend.model.Product;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Storage abstraction for products. Services depend only on this interface; the in-memory
@@ -44,6 +46,9 @@ public interface ProductRepository {
      * sum so it stays consistent with the seed values. Unknown products are ignored.
      */
     void applyReviewChange(Long productId, int countDelta, double ratingSumDelta);
+
+    /** Hides every product of the store from the public catalog (store suspended or rejected). @return how many changed */
+    int deactivateByStore(UUID storeId, Instant now);
 
     /** @return true if any product (active or not) belongs to the category */
     boolean existsByCategoryId(Long categoryId);

@@ -61,6 +61,8 @@ public class ProductController {
             @RequestParam(required = false) @PositiveOrZero BigDecimal minPrice,
             @RequestParam(required = false) @PositiveOrZero BigDecimal maxPrice,
             @RequestParam(required = false) @DecimalMin("0") @DecimalMax("5") BigDecimal minRating,
+            @Parameter(description = "Store slug: only products sold by this store")
+            @RequestParam(required = false) @Pattern(regexp = "^[a-z0-9]+(-[a-z0-9]+)*$") @Size(max = 80) String store,
             @RequestParam(required = false) Boolean featured,
             @RequestParam(defaultValue = "false") boolean inStock,
             @RequestParam(defaultValue = "NEWEST") ProductSort sort,
@@ -68,7 +70,7 @@ public class ProductController {
             @RequestParam(defaultValue = "12") @Min(1) @Max(50) int size) {
 
         PageResponse<ProductResponse> body = productService.searchPublic(
-                new CatalogQuery(q, category, minPrice, maxPrice, minRating, featured, inStock, sort, page, size));
+                new CatalogQuery(q, category, minPrice, maxPrice, minRating, featured, inStock, sort, page, size, store));
         return ResponseEntity.ok().cacheControl(CachePolicies.CATALOG).body(body);
     }
 

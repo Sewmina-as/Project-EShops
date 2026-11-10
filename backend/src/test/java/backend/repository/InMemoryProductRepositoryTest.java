@@ -19,7 +19,7 @@ class InMemoryProductRepositoryTest {
     private static ProductSearchQuery query(String q, Long category, BigDecimal min, BigDecimal max, Double rating,
                                             Boolean featured, boolean inStock, Boolean active, ProductSort sort,
                                             int page, int size) {
-        return new ProductSearchQuery(q, category, min, max, rating, featured, inStock, active, sort, page, size);
+        return new ProductSearchQuery(q, category, min, max, rating, featured, inStock, active, sort, page, size, null);
     }
 
     private static ProductSearchQuery publicQuery(ProductSort sort, int page, int size) {
@@ -113,11 +113,11 @@ class InMemoryProductRepositoryTest {
     void insertAssignsIdAndUpdateReplaces() {
         Product base = repo.findById(1L).orElseThrow();
         Product inserted = repo.insert(new Product(null, "New", null, null, new BigDecimal("5.00"), null, 1L, "/x.png",
-                0, 0, 1, 0, false, true, base.createdAt(), base.createdAt()));
+                0, 0, 1, 0, false, true, base.createdAt(), base.createdAt(), null));
 
         assertThat(inserted.id()).isGreaterThan(31L);
         assertThat(repo.update(new Product(inserted.id(), "Renamed", null, null, new BigDecimal("5.00"), null, 1L,
-                "/x.png", 0, 0, 1, 0, false, true, base.createdAt(), base.createdAt()))).isTrue();
+                "/x.png", 0, 0, 1, 0, false, true, base.createdAt(), base.createdAt(), null))).isTrue();
         assertThat(repo.findById(inserted.id()).orElseThrow().name()).isEqualTo("Renamed");
     }
 

@@ -59,6 +59,18 @@ Updated every phase. Auth column becomes meaningful in Phase 2.
 | POST | `/api/v1/newsletter/unsubscribe` | Unsubscribe `{token}` | Public (rate limited) | 204 | 400 |
 | GET | `/api/v1/admin/newsletter/subscribers` | Subscribers (`status`) | ADMIN | 200 | 403 |
 | POST | `/api/v1/users/me/password` | Change password `{currentPassword, newPassword}` | Bearer | 204 | 400, 429 |
+| GET | `/api/v1/stores/{slug}` | Public store info (active stores) | Public | 200 `StorePublicResponse` | 400, 404 |
+| POST | `/api/v1/vendor/store` | Apply for a store | Bearer | 201 `StoreResponse` | 400, 409 |
+| GET / PUT | `/api/v1/vendor/store` | My store / update it | Bearer | 200 | 404 |
+| GET | `/api/v1/vendor/products` | My products (`q`, `category`, `active`, `sort`, `page`, `size`) | VENDOR | 200 `PageResponse<AdminProductResponse>` | 403 |
+| GET / PUT / DELETE | `/api/v1/vendor/products/{id}` | My product | VENDOR | 200 / 200 / 204 | 404 |
+| POST | `/api/v1/vendor/products` | Create a product in my store | VENDOR | 201 | 400 |
+| GET | `/api/v1/vendor/orders` | My shipments (`status`, `page`, `size`) | VENDOR | 200 `PageResponse<VendorOrderSummaryResponse>` | 403 |
+| GET | `/api/v1/vendor/orders/{orderId}` | My part of an order | VENDOR | 200 `VendorOrderResponse` | 404 |
+| PUT | `/api/v1/vendor/orders/{orderId}/shipments/{shipmentId}/status` | Move my shipment | VENDOR | 200 `VendorOrderResponse` | 400, 404, 409 |
+| GET | `/api/v1/admin/stores` | Stores (`status`) | ADMIN | 200 | 403 |
+| PUT | `/api/v1/admin/stores/{id}/status` | Approve / reject / suspend / reinstate | ADMIN | 200 | 404, 409 |
+| PUT | `/api/v1/admin/orders/{id}/shipments/{shipmentId}/status` | Move any shipment | ADMIN | 200 `OrderResponse` | 400, 404, 409 |
 | GET | `/actuator/health` | Health (also `/liveness`, `/readiness`) | Public | 200 | 503 |
 
 ### Product search parameters (`GET /api/v1/products`)
@@ -139,6 +151,25 @@ Order statuses: `PENDING_PAYMENT`, `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVE
 ```
 
 Payment statuses: `INITIATED`, `PENDING`, `SUCCESS`, `FAILED`, `CANCELLED`, `CHARGEDBACK`. Subscriber statuses: `PENDING`, `CONFIRMED`, `UNSUBSCRIBED`.
+
+### Vendor and shipment payloads
+
+```json
+// POST/PUT /vendor/store          { "name": "Acme Gadgets", "description": "..." }
+// PUT /admin/stores/{id}/status   { "status": "ACTIVE" }       // ACTIVE | REJECTED | SUSPENDED
+// PUT .../shipments/{id}/status   { "status": "SHIPPED", "trackingNumber": "TRK 123", "note": "Handed to courier" }
+
+// OrderResponse.shipments[]
+{ "id": "uuid", "soldBy": "Acme Gadgets", "status": "SHIPPED", "trackingNumber": "TRK 123", "subtotal": 2000.00,
+  "items": [ ... ], "history": [ ... ] }
+
+// VendorOrderResponse (no customer account, other sellers, totals or payment data)
+{ "orderId": "uuid", "orderNumber": "SK-...", "shipmentId": "uuid", "status": "CONFIRMED", "trackingNumber": null,
+  "subtotal": 2000.00, "currency": "LKR", "items": [ ... ], "shippingAddress": { ... }, "note": null, "history": [ ... ] }
+```
+
+Store statuses: `PENDING`, `ACTIVE`, `SUSPENDED`, `REJECTED`. Shipments use the order statuses; allowed shipment targets are `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED`.
+Order status derivation: all delivered = `DELIVERED`; all shipped or delivered = `SHIPPED`; any being prepared or further = `PROCESSING`; otherwise `CONFIRMED` (or `PENDING_PAYMENT` while unpaid); cancelled shipments are ignored unless all are cancelled.
 
 ### Admin write payloads
 
