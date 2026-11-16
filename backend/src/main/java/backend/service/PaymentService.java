@@ -13,6 +13,7 @@ import backend.model.Payment;
 import backend.model.PaymentMethod;
 import backend.model.PaymentStatus;
 import backend.model.ShippingAddress;
+import backend.observability.BusinessMetrics;
 import backend.repository.OrderRepository;
 import backend.repository.PageResult;
 import backend.repository.PaymentRepository;
@@ -55,16 +56,19 @@ public class PaymentService {
     private final UserService userService;
     private final PayHereSigner signer;
     private final AppProperties.Payments settings;
+    private final BusinessMetrics metrics;
     private final Clock clock;
 
     public PaymentService(PaymentRepository payments, OrderRepository orders, OrderService orderService,
-                          UserService userService, PayHereSigner signer, AppProperties props, Clock clock) {
+                          UserService userService, PayHereSigner signer, AppProperties props,
+                          BusinessMetrics metrics, Clock clock) {
         this.payments = payments;
         this.orders = orders;
         this.orderService = orderService;
         this.userService = userService;
         this.signer = signer;
         this.settings = props.payments();
+        this.metrics = metrics;
         this.clock = clock;
     }
 
@@ -137,6 +141,7 @@ public class PaymentService {
         // 1. Authenticity: nothing below is trusted unless the signature matches.
         if (!signer.verifyNotification(merchantId, orderRef, amount, currency, statusCode, signature)
                 || !merchantId.equals(signer.merchantId())) {
+            metrics.paymentRejected("signature");
             audit.warn("event=PAYMENT_SIGNATURE_INVALID ip={} orderRef={}", ip, safe(orderRef));
             throw new BadRequestException("Invalid notification.");
         }
@@ -151,6 +156,7 @@ public class PaymentService {
             throw new BadRequestException("Invalid notification.");
         }
         if (paid.compareTo(order.total()) != 0 || !currency.equals(order.currency())) {
+            metrics.paymentRejected("amount");
             audit.warn("event=PAYMENT_AMOUNT_MISMATCH orderId={} expected={} {} received={} {}", order.id(),
                     order.total(), order.currency(), paid, safe(currency));
             throw new BadRequestException("Invalid notification.");
@@ -179,6 +185,7 @@ public class PaymentService {
             audit.warn("event=PAYMENT_CHARGEBACK orderId={} paymentId={}", order.id(), payment.id());
         }
         payments.save(payment.withResult(status, gatewayPaymentId, statusCode, note, now));
+        metrics.payment(status.name());
         audit.info("event=PAYMENT_{} orderId={} paymentId={}", status, order.id(), payment.id());
     }
 

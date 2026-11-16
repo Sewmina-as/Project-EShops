@@ -120,9 +120,9 @@ class StoreApiTest {
         mvc.perform(get("/api/v1/products/" + product)).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/products?store=" + vendor.slug())).andExpect(jsonPath("$.totalItems").value(0));
         mvc.perform(get("/api/v1/stores/" + vendor.slug())).andExpect(status().isNotFound());
-        // Still-valid tokens carry the old role, but every vendor operation checks the store is ACTIVE.
+        // The vendor's existing tokens stop working immediately (token version bumped), not just after they expire.
         mvc.perform(get("/api/v1/vendor/products").header("Authorization", session.bearer()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"" + session.refreshToken() + "\"}"))
                 .andExpect(status().isUnauthorized());

@@ -22,6 +22,9 @@ spring:
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # Behind a trusted reverse proxy set SERVER_FORWARD_HEADERS_STRATEGY=native so client IPs (rate limiting, audit log) are right.
+  # Never enable it without a proxy that overwrites X-Forwarded-For: clients could spoof their address.
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
   compression:
     enabled: true
   max-http-request-header-size: 16KB
@@ -42,9 +45,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,prometheus   # metrics + prometheus need the scraper credentials (app.observability.*)
   endpoint:
     health:
+      probes:
+        enabled: true          # /actuator/health/liveness and /readiness for containers
       show-details: never      # becomes "when-authorized" once security exists (Phase 2)
 
 info:
@@ -110,3 +115,8 @@ app:
   bootstrap:
     admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}      # blank = disabled
     admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
+  observability:
+    metrics-username: ${APP_METRICS_USERNAME:}   # blank = metrics endpoints closed
+    metrics-password: ${APP_METRICS_PASSWORD:}
+  limits:
+    max-request-bytes: 1048576                   # 1 MB

@@ -31,9 +31,8 @@ import java.util.UUID;
  *
  * <p>Flow: a signed-in customer applies (store PENDING, one store per user); an administrator approves it
  * (store ACTIVE and the owner gets the VENDOR role) or rejects it. Suspending or rejecting a store removes the
- * VENDOR role, hides all of the store's products, and signs the owner out (refresh tokens revoked). Access tokens
- * already issued still carry the role until they expire, which is why every vendor operation additionally checks
- * that the owner's store is ACTIVE ({@link #requireActiveStoreOf}).
+ * VENDOR role, hides all of the store's products, and signs the owner out (refresh and access tokens revoked).
+ * Every vendor operation additionally checks that the owner's store is ACTIVE ({@link #requireActiveStoreOf}).
  */
 @Service
 public class StoreService {
@@ -138,6 +137,7 @@ public class StoreService {
         } else {
             users.removeRole(owner, Role.VENDOR);
             int hidden = products.deactivateByStore(storeId, now);
+            users.revokeAccessTokens(owner);
             refreshTokens.revokeAllForUser(owner.getId());
             audit.warn("event=STORE_PRODUCTS_HIDDEN storeId={} products={}", storeId, hidden);
         }

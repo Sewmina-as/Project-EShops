@@ -1,0 +1,46 @@
+# Runs the API in a hardened container.
+#   cp .env.example .env     (then fill in real values)
+#   docker compose up --build
+#
+# SPRING_PROFILES_ACTIVE defaults to prod: the app refuses to start with development secrets or http URLs
+# (see ProductionGuard). To try the container quickly with built-in dev settings and demo accounts:
+#   SPRING_PROFILES_ACTIVE=dev docker compose up --build
+services:
+  api:
+    build: .
+    image: shopkart-backend:local
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    # Hardening: read-only filesystem (Tomcat needs /tmp), no privilege escalation, no Linux capabilities.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 3s
+      start_period: 45s
+      retries: 3
+
+  # Added with the database phase (PostgreSQL + Flyway):
+  # postgres:
+  #   image: postgres:16-alpine
+  #   environment:
+  #     POSTGRES_DB: shopkart
+  #     POSTGRES_USER: shopkart
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  #   volumes:
+  #     - pgdata:/var/lib/postgresql/data
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U shopkart"]
+  #
+# volumes:
+#   pgdata:

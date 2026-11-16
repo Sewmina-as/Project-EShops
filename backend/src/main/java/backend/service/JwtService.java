@@ -48,6 +48,7 @@ public class JwtService {
                 .expiresAt(now.plus(settings.accessTokenTtl()))
                 .id(UUID.randomUUID().toString())
                 .claim("roles", roles)
+                .claim("tv", user.getTokenVersion())
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

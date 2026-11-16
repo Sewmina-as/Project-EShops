@@ -2,6 +2,22 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com). Newest first.
 
+## [0.7.0] - 2026-11-10 - Phase 7: Docker, CI, observability and hardening
+
+### Added
+- Dockerfile (multi-stage, non-root, container-aware heap), docker-compose (read-only filesystem, no capabilities), `.env.example`, `.dockerignore`.
+- GitHub Actions: build + tests + image build, weekly CodeQL, Dependabot (Maven, Docker, Actions).
+- Prometheus metrics at `/actuator/prometheus` behind HTTP Basic (separate security chain); shop counters (`BusinessMetrics`) for orders, payments, rejected payments, logins, lockouts, rate limiting, stock shortfalls, checkout replays.
+- Structured JSON (ECS) logging in prod; health probes; `/actuator/info` with build info (ADMIN only); all other actuator paths admin-only.
+- Instant access-token revocation: tokens carry the user's token version, checked on every request; bumped on password change and store suspension/rejection.
+- Request size limit (413 `PAYLOAD_TOO_LARGE`), wildcard-CORS-with-credentials check, `ProductionGuard` (refuses dev secrets, fake PayHere merchant, http/localhost URLs in prod).
+- Docs: `docs/OPERATIONS.md`, `docs/SECURITY.md`; k6 load test.
+- Tests: token-version validator, business metrics, production guard, CORS rule, operations endpoints (health, metrics auth, info, oversized request), revocation after password change and suspension.
+
+### Changed
+- Password change and store suspension now invalidate access tokens immediately (previously up to 15 minutes); tests updated (401 instead of 403 for a suspended vendor's old token).
+- Main security chain is ordered after the metrics chain; `SERVER_FORWARD_HEADERS_STRATEGY` configurable.
+
 ## [0.6.0] - 2026-11-08 - Phase 6: vendor stores and per-vendor shipments
 
 ### Added

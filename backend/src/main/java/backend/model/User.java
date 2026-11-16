@@ -24,6 +24,7 @@ public final class User {
     private final Instant createdAt;
 
     private String passwordHash;
+    private volatile int tokenVersion;
     private boolean enabled = true;
     private int failedLoginAttempts;
     private Instant lockedUntil;
@@ -61,6 +62,16 @@ public final class User {
 
     public Set<Role> getRoles() {
         return roles;
+    }
+
+    /** @return the version stamped into access tokens; tokens carrying an older version are rejected */
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    /** Invalidates every access token issued so far (password change, store suspension). */
+    public synchronized void bumpTokenVersion() {
+        tokenVersion++;
     }
 
     /** Grants a role. It reaches access tokens issued after the user's next login or token refresh. */

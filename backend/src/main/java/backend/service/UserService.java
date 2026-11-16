@@ -75,6 +75,15 @@ public class UserService {
         userRepository.save(user);
     }
 
+    /**
+     * Invalidates all access tokens of the user immediately (they carry the old token version). Combine with
+     * revoking the refresh tokens to end every session.
+     */
+    public void revokeAccessTokens(User user) {
+        user.bumpTokenVersion();
+        userRepository.save(user);
+    }
+
     /** Grants a role and stores the user. */
     public void addRole(User user, Role role) {
         user.addRole(role);

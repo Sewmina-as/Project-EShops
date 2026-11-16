@@ -27,7 +27,8 @@ public enum ErrorCode {
     UPSTREAM_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "Upstream service timed out"),
     // Specific 401 codes are declared last so fromStatus(401) still resolves to UNAUTHORIZED.
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid credentials"),
-    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
+    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid refresh token"),
+    PAYLOAD_TOO_LARGE(HttpStatus.valueOf(413), "Payload too large");
 
     private final HttpStatus status;
     private final String title;

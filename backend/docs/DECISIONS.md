@@ -203,3 +203,36 @@ A paid shipment cancelled by a vendor is flagged for a partial refund (order his
 ## ADR-042 One store per user, one seller per product, products hidden on suspension (Phase 6)
 A user owns at most one store and a product has exactly one seller (or the platform). Suspension hides all of the store's products; reinstating does not
 silently republish them, the vendor re-enables them. Vendors cannot review their own products.
+
+## ADR-043 Phase 7 split: packaging first, database next (Phase 7)
+The original Phase 7 (database + Docker + hardening) was split. Docker, CI, observability and hardening come first because they are small, low-risk,
+and give a real build environment (CI) that finally compiles and tests everything; the PostgreSQL migration (a large rewrite of every repository and
+the transaction model) follows as Phase 8, on a codebase that CI has confirmed to be green.
+
+## ADR-044 Access-token revocation by per-user token version (Phase 7)
+Tokens carry a `tv` claim equal to the user's token version; a validator compares it on every request, so bumping the version (password change,
+store suspension) kills all older tokens instantly and exactly. Chosen over a timestamp cut-off (JWT `iat` has one-second precision, which
+makes "issued before the change" ambiguous) and over a token deny-list (needs storage and clean-up). Cost: one user lookup per request,
+to be cached once the database is used. Also invalidates tokens of deleted or disabled users.
+
+## ADR-045 Metrics behind HTTP Basic on a dedicated security chain (Phase 7)
+Prometheus scrapers support Basic auth natively but not user JWTs, and a Bearer header would be parsed as a JWT by the main chain. A small first chain
+matches only the metrics endpoints; with no credentials configured they are closed entirely. All other actuator paths (except health) are ADMIN-only.
+A separate management port would be an alternative where the network can isolate it.
+
+## ADR-046 Business metrics emitted from the audit loggers (Phase 7)
+Security and order events already pass through `SecurityAuditLogger` and `OrderAuditLogger`, so counters are incremented there, keeping services free of
+metrics code and guaranteeing every audited event is also counted. Tags are low-cardinality only (no ids, emails or order numbers).
+
+## ADR-047 Fail-fast production guard (Phase 7)
+In the `prod` profile start-up is refused with one message listing every unsafe setting (development secrets, fake PayHere merchant, http or
+localhost URLs, wildcard CORS), on top of the existing validation of required values. Misconfiguration is far cheaper to find at boot than in production.
+
+## ADR-048 Request size limit by Content-Length (Phase 7)
+A filter rejects declared bodies over 1 MB with 413 before parsing. Chunked requests without Content-Length are not covered, so the reverse proxy
+must keep its own limit. No endpoint needs large bodies (no file uploads yet).
+
+## ADR-049 Containers: minimal, non-root, read-only (Phase 7)
+Multi-stage build keeps compilers out of the runtime image; the app runs as an unprivileged user; compose drops all capabilities, forbids privilege
+escalation and mounts the root filesystem read-only (only /tmp is writable). The heap is sized from the container limit and an OutOfMemoryError exits
+the process so the orchestrator restarts it.

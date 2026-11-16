@@ -22,6 +22,10 @@ public class CorsConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource(AppProperties props) {
         AppProperties.Cors c = props.cors();
+        if (c.allowCredentials() && c.allowedOrigins().contains("*")) {
+            throw new IllegalStateException(
+                    "app.cors: a wildcard origin cannot be combined with allow-credentials; list exact origins.");
+        }
 
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(c.allowedOrigins());

@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -68,11 +69,16 @@ class AccountApiTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body(ApiClient.PASSWORD, NEW_PASSWORD)))
                 .andExpect(status().isNoContent());
 
+        // The access token used for the change (and every other old one) stops working immediately.
+        mvc.perform(get("/api/v1/users/me").header("Authorization", session.bearer()))
+                .andExpect(status().isUnauthorized());
+
         // The old password no longer works; the new one does.
         mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + customer.email() + "\",\"password\":\"" + ApiClient.PASSWORD + "\"}"))
                 .andExpect(status().isUnauthorized());
-        api.login(customer.email(), NEW_PASSWORD);
+        String fresh = api.login(customer.email(), NEW_PASSWORD);
+        mvc.perform(get("/api/v1/users/me").header("Authorization", fresh)).andExpect(status().isOk());
 
         // Existing sessions cannot be renewed.
         mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)

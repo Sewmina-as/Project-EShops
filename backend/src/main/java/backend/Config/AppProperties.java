@@ -30,6 +30,8 @@ import java.util.List;
  * @param payments   PayHere payment gateway settings (Phase 5)
  * @param frontend   storefront details used in emails (Phase 5)
  * @param bootstrap  optional first-admin creation (Phase 5)
+ * @param observability protection of the metrics endpoint (Phase 7)
+ * @param limits     request size limits (Phase 7)
  */
 @Validated
 @ConfigurationProperties(prefix = "app")
@@ -41,7 +43,9 @@ public record AppProperties(
         @Valid @NotNull Orders orders,
         @Valid @NotNull Payments payments,
         @Valid @NotNull Frontend frontend,
-        @Valid @NotNull Bootstrap bootstrap) {
+        @Valid @NotNull Bootstrap bootstrap,
+        @Valid @NotNull Observability observability,
+        @Valid @NotNull Limits limits) {
 
     /**
      * CORS settings.
@@ -137,6 +141,24 @@ public record AppProperties(
      * @param adminPassword initial password (at least 10 characters)
      */
     public record Bootstrap(String adminEmail, String adminPassword) {
+    }
+
+    /**
+     * Credentials a metrics scraper (Prometheus) must present with HTTP Basic to read {@code /actuator/prometheus}
+     * and {@code /actuator/metrics}. If either value is blank the metrics endpoints are closed completely.
+     *
+     * @param metricsUsername scraper user name
+     * @param metricsPassword scraper password (use a long random value)
+     */
+    public record Observability(String metricsUsername, String metricsPassword) {
+    }
+
+    /**
+     * Request size limits.
+     *
+     * @param maxRequestBytes largest accepted request body (checked from Content-Length); bigger requests get 413
+     */
+    public record Limits(@Min(1024) long maxRequestBytes) {
     }
 
     /**

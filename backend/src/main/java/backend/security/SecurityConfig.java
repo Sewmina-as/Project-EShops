@@ -4,6 +4,7 @@ import backend.config.AppProperties;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -40,6 +41,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 public class SecurityConfig {
 
     @Bean
+    @Order(2) // after the metrics chain, which only matches the metrics endpoints
     public SecurityFilterChain apiSecurityFilterChain(
             HttpSecurity http,
             @Qualifier("corsConfigurationSource") CorsConfigurationSource cors,
@@ -77,6 +79,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/products/*/reviews").permitAll()
                         // Health probes for load balancers / containers.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // Everything else under /actuator (info, ...) is for administrators only.
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // API docs (the endpoints are switched off entirely in prod).
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

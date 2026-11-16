@@ -290,10 +290,10 @@ class OrderSplitApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productId\":" + s.aProduct() + ",\"quantity\":1}"))
                 .andExpect(status().isNotFound());
-        // The vendor can no longer ship, so the administrator steps in for the open shipment.
+        // The vendor's tokens are revoked, so the vendor can no longer ship; the administrator steps in.
         mvc.perform(put(vendorShipmentPath(orderId, aShipment)).header("Authorization", s.a().bearer())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PROCESSING\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         s.api().setShipmentStatus(s.admin(), "/api/v1/admin/orders/" + orderId + "/shipments/" + aShipment + "/status",
                 "PROCESSING");
     }

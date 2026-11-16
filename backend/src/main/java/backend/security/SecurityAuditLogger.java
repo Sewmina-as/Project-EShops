@@ -1,5 +1,6 @@
 package backend.security;
 
+import backend.observability.BusinessMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -16,19 +17,28 @@ public class SecurityAuditLogger {
 
     private static final Logger audit = LoggerFactory.getLogger("AUDIT");
 
+    private final BusinessMetrics metrics;
+
+    public SecurityAuditLogger(BusinessMetrics metrics) {
+        this.metrics = metrics;
+    }
+
     public void registered(UUID userId, String ip) {
         audit.info("event=REGISTER userId={} ip={}", userId, ip);
     }
 
     public void loginSuccess(UUID userId, String ip) {
+        metrics.login(true);
         audit.info("event=LOGIN_SUCCESS userId={} ip={}", userId, ip);
     }
 
     public void loginFailure(String email, String ip, String reason) {
+        metrics.login(false);
         audit.warn("event=LOGIN_FAILURE email={} ip={} reason={}", mask(email), ip, reason);
     }
 
     public void accountLocked(UUID userId, String ip) {
+        metrics.accountLocked();
         audit.warn("event=ACCOUNT_LOCKED userId={} ip={}", userId, ip);
     }
 
@@ -57,6 +67,8 @@ public class SecurityAuditLogger {
     }
 
     public void rateLimited(String ip, String path) {
+        metrics.rateLimited(path.startsWith("/api/v1/auth/") ? "auth"
+                : path.startsWith("/api/v1/newsletter/") ? "newsletter" : "password");
         audit.warn("event=RATE_LIMITED ip={} path={}", ip, path);
     }
 

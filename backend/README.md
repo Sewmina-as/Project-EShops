@@ -1,7 +1,7 @@
 # ShopKart Backend
 
 Spring Boot REST API for the ShopKart storefront (Next.js frontend).
-**Current version: 0.6.0 - Phase 6 complete (vendor stores and per-vendor shipments)** - see [CHANGELOG.md](CHANGELOG.md).
+**Current version: 0.7.0 - Phase 7 complete (Docker, CI, observability, hardening)** - see [CHANGELOG.md](CHANGELOG.md).
 
 ## Delivery phases
 
@@ -13,7 +13,8 @@ Spring Boot REST API for the ShopKart storefront (Next.js frontend).
 | 4 | Cart, orders, transaction management | Done |
 | 5 | PayHere payments, reviews and ratings, wishlist, newsletter, password change, admin bootstrap | Done |
 | 6 | Vendor stores, vendor product/order management, per-vendor shipments (order splitting) | Done |
-| 7 | Hardening, observability, Docker, database (PostgreSQL + Flyway) | Next |
+| 7 | Docker, CI, observability (metrics, JSON logs), security hardening | Done |
+| 8 | PostgreSQL + Flyway, JPA repositories, real transactions | Next |
 
 ## Tech stack
 
@@ -54,6 +55,21 @@ java -jar target/backend-0.0.1-SNAPSHOT.jar
 The app refuses to start if `APP_JWT_SECRET` is missing or shorter than 32 characters. Prod has no seeded users
 (an admin bootstrap arrives with Phase 5).
 
+## Docker, CI and operations (Phase 7)
+
+```bash
+cp .env.example .env            # fill in real values (the prod profile refuses dev values and http URLs)
+docker compose up --build       # API on http://localhost:8080
+SPRING_PROFILES_ACTIVE=dev docker compose up --build   # quick try with demo accounts
+```
+
+* GitHub Actions: build + all tests + Docker image build on every push/PR (`.github/workflows/ci.yml`), weekly CodeQL, Dependabot. **Push the repository to get a first
+  full compile-and-test result from a real build environment.**
+* Metrics: `GET /actuator/prometheus` with HTTP Basic (`APP_METRICS_USERNAME`/`APP_METRICS_PASSWORD`); includes shop counters (orders, payments, rejected payments, logins, lockouts, rate limiting).
+* Logs: JSON (ECS) in prod with the correlation id on every line; the `AUDIT` logger carries security and business events.
+* Hardening: instant access-token revocation (password change, store suspension), 1 MB request limit, production start-up guard, wildcard-CORS check, admin-only actuator.
+* Full guides: [docs/OPERATIONS.md](docs/OPERATIONS.md) (run, monitor, alerts) and [docs/SECURITY.md](docs/SECURITY.md) (threat table, pre-release checklist, rotation, incident basics). Load test: `load-tests/k6-smoke.js`.
+
 ## Configuration
 
 | Property / env var | Default | Purpose |
@@ -77,6 +93,9 @@ The app refuses to start if `APP_JWT_SECRET` is missing or shorter than 32 chara
 | `APP_PAYHERE_SANDBOX` | `true` (prod: `false`) | Sandbox or live PayHere |
 | `APP_FRONTEND_BASE_URL` | dev: `http://localhost:3000` | Storefront origin used in email links (required outside dev) |
 | `APP_BOOTSTRAP_ADMIN_EMAIL`, `APP_BOOTSTRAP_ADMIN_PASSWORD` | blank (off) | Creates the first admin if none exists |
+| `APP_METRICS_USERNAME`, `APP_METRICS_PASSWORD` | dev: `metrics` / dev password; prod: blank (closed) | Prometheus scraper credentials |
+| `app.limits.max-request-bytes` | `1048576` | Largest accepted request body (413 above) |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `none` | `native` behind a trusted reverse proxy |
 | `app.cors.allowed-origins` / `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Allowed browser origins |
 | `app.http-client.connect-timeout` / `.read-timeout` | `3s` / `10s` | Outbound call timeouts |
 | `server.tomcat.connection-timeout` | `10s` | Inbound header timeout |
@@ -270,13 +289,14 @@ Full list of codes: [docs/API.md](docs/API.md). Unexpected exceptions return a g
 * **No email provider yet**: outside dev, newsletter emails are not delivered (`NoopEmailSender`). Add an SMTP/SES `EmailSender` before going live.
 * Payments: no refunds API yet (refunds are done in the PayHere dashboard; the admin payment list shows what needs one). MD5 signatures are mandated by PayHere.
   Consider restricting the notify endpoint to PayHere's IP ranges at the proxy.
-* Password change ends refresh sessions at once, but already-issued access tokens stay valid for up to 15 minutes.
+* Access tokens are checked against the user's token version on every request (one user lookup); with the database this lookup gets a small cache.
 * Review text is stored as plain text; the storefront must render it escaped (React does by default).
 * Consistency is achieved with locks, atomic stock reservation, compensation and optimistic locking (see ADR-023); real
   transactions arrive with the database. The expiry scheduler assumes a single running instance.
 * An admin editing a product at the exact moment it is being bought can overwrite the sold counter (in-memory only; the DB version uses `@Version`).
 * Text search is a simple "every word contained" match, not ranked full-text search; PostgreSQL full-text can replace it later.
 * Admin product management only; vendor-scoped management arrives with store onboarding (Phase 5).
+* Rate-limit counters and the unpaid-order job assume one instance; shared (Redis) limiting comes with multi-instance deployment.
 * Users and tokens are in memory: everything resets on restart, and rate-limit counters are per instance.
 * Not yet compiled in the authoring environment (no Maven there): run `mvn clean test` and report failures.
 * Email verification, password reset and multi-factor authentication are not implemented yet.

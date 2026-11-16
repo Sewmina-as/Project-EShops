@@ -12,8 +12,8 @@ import java.util.UUID;
 
 /**
  * Self-service account security. Changing the password requires the current one, must differ from it,
- * and signs the user out of every session by revoking all refresh tokens. Access tokens already issued
- * stay valid until they expire (at most the access-token lifetime, 15 minutes by default).
+ * and signs the user out of every session: all refresh tokens are revoked and all access tokens are invalidated
+ * immediately (token version), so no old token keeps working.
  */
 @Service
 public class AccountService {
@@ -45,6 +45,7 @@ public class AccountService {
             throw new BadRequestException("The new password must be different from the current one.");
         }
         userService.setPassword(user, newPassword);
+        userService.revokeAccessTokens(user);   // existing access tokens stop working at once
         refreshTokens.revokeAllForUser(userId);
         audit.passwordChanged(userId, ip);
     }

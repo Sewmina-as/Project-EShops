@@ -71,6 +71,8 @@ Updated every phase. Auth column becomes meaningful in Phase 2.
 | GET | `/api/v1/admin/stores` | Stores (`status`) | ADMIN | 200 | 403 |
 | PUT | `/api/v1/admin/stores/{id}/status` | Approve / reject / suspend / reinstate | ADMIN | 200 | 404, 409 |
 | PUT | `/api/v1/admin/orders/{id}/shipments/{shipmentId}/status` | Move any shipment | ADMIN | 200 `OrderResponse` | 400, 404, 409 |
+| GET | `/actuator/prometheus` | Metrics (HTTP Basic scraper credentials) | Basic | 200 | 401 |
+| GET | `/actuator/info` | Version and build info | ADMIN | 200 | 401, 403 |
 | GET | `/actuator/health` | Health (also `/liveness`, `/readiness`) | Public | 200 | 503 |
 
 ### Product search parameters (`GET /api/v1/products`)
@@ -215,6 +217,7 @@ product reads do not exist: everything else needs `Authorization: Bearer <access
 | `UPSTREAM_ERROR` | 502 | Dependent service returned an error |
 | `SERVICE_UNAVAILABLE` | 503 | Dependent service unreachable / app overloaded |
 | `UPSTREAM_TIMEOUT` | 504 | Dependent service timed out |
+| `PAYLOAD_TOO_LARGE` | 413 | Request body over the limit (default 1 MB) |
 
 ## Headers
 
