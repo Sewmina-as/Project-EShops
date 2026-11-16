@@ -2,6 +2,7 @@ package backend.repository;
 
 import backend.model.Order;
 import backend.model.OrderStatus;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -14,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Temporary in-memory order store (lost on restart). Replace with database tables. */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryOrderRepository implements OrderRepository {
 
     private static final Comparator<Order> NEWEST_FIRST =

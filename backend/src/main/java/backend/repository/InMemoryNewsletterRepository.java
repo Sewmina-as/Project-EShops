@@ -2,6 +2,7 @@ package backend.repository;
 
 import backend.model.NewsletterSubscriber;
 import backend.model.SubscriberStatus;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.util.Comparator;
@@ -11,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Temporary in-memory subscriber store (lost on restart). */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryNewsletterRepository implements NewsletterRepository {
 
     private final Map<String, NewsletterSubscriber> byEmail = new ConcurrentHashMap<>();

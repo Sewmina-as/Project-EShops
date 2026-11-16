@@ -2,6 +2,7 @@ package backend.repository;
 
 import backend.model.Store;
 import backend.model.StoreStatus;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.UUID;
 
 /** Temporary in-memory store repository (lost on restart). Mutations are synchronized to keep uniqueness rules intact. */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryStoreRepository implements StoreRepository {
 
     private final Map<UUID, Store> byId = new HashMap<>();

@@ -2,7 +2,10 @@ package backend.repository;
 
 import backend.model.User;
 
+import backend.model.Role;
+
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,6 +29,19 @@ public interface UserRepository {
      */
     boolean addIfEmailAbsent(User user);
 
-    /** Persists changes to an existing user (e.g. lockout counters). */
+    /**
+     * Persists the login-related state of an existing user: enabled flag, failed-login counter and lock time.
+     * Password, roles and token version have their own methods below, so a login that finishes while a password
+     * change is happening can never overwrite the new password.
+     */
     void save(User user);
+
+    /** Atomically replaces the password hash. */
+    void updatePassword(UUID userId, String passwordHash);
+
+    /** Atomically replaces the user's roles. */
+    void updateRoles(UUID userId, Set<Role> roles);
+
+    /** Atomically increments the token version, invalidating all access tokens issued so far. */
+    void incrementTokenVersion(UUID userId);
 }

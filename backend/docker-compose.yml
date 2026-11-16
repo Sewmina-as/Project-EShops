@@ -1,17 +1,40 @@
-# Runs the API in a hardened container.
-#   cp .env.example .env     (then fill in real values)
+# Runs the API (hardened) with PostgreSQL.
+#   cp .env.example .env     (then fill in real values, including POSTGRES_PASSWORD)
 #   docker compose up --build
 #
-# SPRING_PROFILES_ACTIVE defaults to prod: the app refuses to start with development secrets or http URLs
-# (see ProductionGuard). To try the container quickly with built-in dev settings and demo accounts:
-#   SPRING_PROFILES_ACTIVE=dev docker compose up --build
+# Profiles default to "prod,postgres": the app refuses to start with development secrets or http URLs
+# (see ProductionGuard) and keeps its data in PostgreSQL (Flyway creates the schema at start-up).
+# To try everything quickly with demo accounts and a demo catalog:
+#   SPRING_PROFILES_ACTIVE=dev,postgres docker compose up --build
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: shopkart
+      POSTGRES_USER: shopkart
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    # No published ports: only the API container can reach the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopkart -d shopkart"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   api:
     build: .
     image: shopkart-backend:local
     env_file: .env
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod,postgres}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shopkart
+      SPRING_DATASOURCE_USERNAME: shopkart
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "8080:8080"
     restart: unless-stopped
@@ -27,20 +50,8 @@ services:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
       interval: 30s
       timeout: 3s
-      start_period: 45s
+      start_period: 60s
       retries: 3
 
-  # Added with the database phase (PostgreSQL + Flyway):
-  # postgres:
-  #   image: postgres:16-alpine
-  #   environment:
-  #     POSTGRES_DB: shopkart
-  #     POSTGRES_USER: shopkart
-  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-  #   volumes:
-  #     - pgdata:/var/lib/postgresql/data
-  #   healthcheck:
-  #     test: ["CMD-SHELL", "pg_isready -U shopkart"]
-  #
-# volumes:
-#   pgdata:
+volumes:
+  pgdata:

@@ -1,6 +1,7 @@
 package backend.repository;
 
 import backend.model.Cart;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.util.Map;
@@ -10,6 +11,7 @@ import java.util.function.UnaryOperator;
 
 /** Temporary in-memory cart store (lost on restart). Replace with a database table. */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryCartRepository implements CartRepository {
 
     private final Map<UUID, Cart> carts = new ConcurrentHashMap<>();

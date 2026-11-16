@@ -1,6 +1,7 @@
 package backend.repository;
 
 import backend.model.Review;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.util.Comparator;
@@ -11,6 +12,7 @@ import java.util.UUID;
 
 /** Temporary in-memory review store. All mutations are synchronized to keep the uniqueness index consistent. */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryReviewRepository implements ReviewRepository {
 
     private static final Comparator<Review> NEWEST = Comparator.comparing(Review::createdAt)

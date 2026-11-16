@@ -5,8 +5,7 @@
 
   Phase 2 adds Spring Security + JWT.
   Phase 1 added: validation, actuator, springdoc 3.x (Boot 4 needs springdoc 3, not 2).
-  JPA + PostgreSQL are commented out until the DB is connected (no datasource is
-  configured yet, so leaving them active would stop the app from starting).
+  Phase 8 adds JDBC + Flyway + PostgreSQL driver (SQL repositories, used with the "postgres" profile).
   Later phases add: Spring Security + JWT (Phase 2), Flyway (with the DB), Resilience4j (Phase 5).
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -69,17 +68,25 @@
             <artifactId>spring-security-oauth2-jose</artifactId>
         </dependency>
 
-        <!-- Enable these when the database is connected (and add spring.datasource.* config):
+        <!-- Phase 8: PostgreSQL via plain SQL (JdbcClient), schema managed by Flyway migrations.
+             Active only with the "postgres" Spring profile; the default in-memory mode never opens a connection. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-jpa</artifactId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
-        -->
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -89,6 +96,12 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Starts a throw-away PostgreSQL for the persistence tests (skipped automatically when Docker is not available) -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

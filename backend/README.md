@@ -1,7 +1,7 @@
 # ShopKart Backend
 
 Spring Boot REST API for the ShopKart storefront (Next.js frontend).
-**Current version: 0.7.0 - Phase 7 complete (Docker, CI, observability, hardening)** - see [CHANGELOG.md](CHANGELOG.md).
+**Current version: 0.8.0 - Phase 8 complete (PostgreSQL, Flyway, transactions)** - see [CHANGELOG.md](CHANGELOG.md).
 
 ## Delivery phases
 
@@ -14,13 +14,13 @@ Spring Boot REST API for the ShopKart storefront (Next.js frontend).
 | 5 | PayHere payments, reviews and ratings, wishlist, newsletter, password change, admin bootstrap | Done |
 | 6 | Vendor stores, vendor product/order management, per-vendor shipments (order splitting) | Done |
 | 7 | Docker, CI, observability (metrics, JSON logs), security hardening | Done |
-| 8 | PostgreSQL + Flyway, JPA repositories, real transactions | Next |
+| 8 | PostgreSQL + Flyway, SQL repositories, real transactions | Done |
 
 ## Tech stack
 
 Java 21+, Spring Boot 4.1.1 (Maven, `com.example:backend`), Spring MVC, Spring Security 7 (JWT resource server, Nimbus),
-Bean Validation, Actuator, springdoc-openapi 3.x. Data is in-memory for now. The JPA and PostgreSQL dependencies are
-commented out in `pom.xml`; enable them and add `spring.datasource.*` when connecting the DB.
+Bean Validation, Actuator, springdoc-openapi 3.x, PostgreSQL via Spring `JdbcClient` (plain SQL) with Flyway migrations.
+Two persistence modes: **memory** (default, no database needed, data lost on restart) and **postgres** (profile `postgres`).
 
 ## Run
 
@@ -55,12 +55,38 @@ java -jar target/backend-0.0.1-SNAPSHOT.jar
 The app refuses to start if `APP_JWT_SECRET` is missing or shorter than 32 characters. Prod has no seeded users
 (an admin bootstrap arrives with Phase 5).
 
+## Database (Phase 8)
+
+| Mode | How to select | Use for |
+|---|---|---|
+| `memory` (default) | nothing to configure | Quick local runs, most unit tests. Data is lost on restart |
+| `postgres` | add the Spring profile `postgres` (`dev,postgres` or `prod,postgres`) | Everything real. Flyway creates and upgrades the schema at start-up |
+
+```bash
+# Local PostgreSQL
+docker run -d --name shopkart-db -e POSTGRES_DB=shopkart -e POSTGRES_USER=shopkart -e POSTGRES_PASSWORD=shopkart -p 5432:5432 postgres:16-alpine
+
+# Run the API against it (demo accounts and demo catalog are created in an empty database)
+SPRING_PROFILES_ACTIVE=dev,postgres SPRING_DATASOURCE_PASSWORD=shopkart mvn spring-boot:run
+```
+
+* Connection settings (all environment variables): `SPRING_DATASOURCE_URL` (default `jdbc:postgresql://localhost:5432/shopkart`), `SPRING_DATASOURCE_USERNAME` (`shopkart`),
+  `SPRING_DATASOURCE_PASSWORD`, `DB_POOL_SIZE` (10). Add `?sslmode=require` to the URL for a remote database.
+* **Production requires the database**: the prod profile refuses to start with `app.persistence=memory` (see ProductionGuard).
+* Schema changes: add a new file `src/main/resources/db/migration/V<n>__description.sql`. **Never edit an applied migration** (Flyway checks checksums and refuses to start).
+* Transactions: checkout (stock reservation + order + cart clean-up + idempotency record) is one database transaction; order status changes and stock release are atomic;
+  stock is reserved with `UPDATE ... WHERE stock >= quantity` plus `CHECK (stock >= 0)`; the order version check is `UPDATE ... WHERE version = ?`. See ADR-050 to ADR-058.
+* Tests: the normal suite runs in memory. `PostgresPersistenceTest` starts a throw-away PostgreSQL with Docker (skipped without Docker). CI additionally runs **the whole suite against PostgreSQL**.
+  To do the same locally: start the container above and run
+  `SPRING_PROFILES_ACTIVE=dev,postgres SPRING_DATASOURCE_PASSWORD=shopkart mvn verify`.
+* Backups, restore, upgrades and monitoring: [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
 ## Docker, CI and operations (Phase 7)
 
 ```bash
-cp .env.example .env            # fill in real values (the prod profile refuses dev values and http URLs)
-docker compose up --build       # API on http://localhost:8080
-SPRING_PROFILES_ACTIVE=dev docker compose up --build   # quick try with demo accounts
+cp .env.example .env            # fill in real values incl. POSTGRES_PASSWORD (the prod profile refuses dev values and http URLs)
+docker compose up --build       # API on http://localhost:8080 + PostgreSQL (profiles prod,postgres)
+SPRING_PROFILES_ACTIVE=dev,postgres docker compose up --build   # quick try with demo accounts and catalog
 ```
 
 * GitHub Actions: build + all tests + Docker image build on every push/PR (`.github/workflows/ci.yml`), weekly CodeQL, Dependabot. **Push the repository to get a first
@@ -292,13 +318,21 @@ Full list of codes: [docs/API.md](docs/API.md). Unexpected exceptions return a g
 * Access tokens are checked against the user's token version on every request (one user lookup); with the database this lookup gets a small cache.
 * Review text is stored as plain text; the storefront must render it escaped (React does by default).
 * Consistency is achieved with locks, atomic stock reservation, compensation and optimistic locking (see ADR-023); real
-  transactions arrive with the database. The expiry scheduler assumes a single running instance.
-* An admin editing a product at the exact moment it is being bought can overwrite the sold counter (in-memory only; the DB version uses `@Version`).
+  transactions apply in `postgres` mode. The expiry scheduler assumes a single running instance.
+* An admin editing a product at the exact moment it is being bought can overwrite the sold counter in memory mode; the PostgreSQL repository never overwrites sales, rating or review figures (only the admin's explicit stock value is written).
 * Text search is a simple "every word contained" match, not ranked full-text search; PostgreSQL full-text can replace it later.
 * Admin product management only; vendor-scoped management arrives with store onboarding (Phase 5).
 * Rate-limit counters and the unpaid-order job assume one instance; shared (Redis) limiting comes with multi-instance deployment.
-* Users and tokens are in memory: everything resets on restart, and rate-limit counters are per instance.
+* In `memory` mode everything resets on restart; with the `postgres` profile data is persistent. Rate-limit counters are per instance in both modes.
 * Not yet compiled in the authoring environment (no Maven there): run `mvn clean test` and report failures.
 * Email verification, password reset and multi-factor authentication are not implemented yet.
 * Registration reveals whether an email is taken (409). Accepted trade-off for usability; rate limited.
 * No Maven wrapper; run `mvn wrapper:wrapper` if wanted.
+
+## Backlog (not part of the phased build)
+
+* Real email provider (`EmailSender` implementation: SMTP/SES) so newsletter confirmations are delivered.
+* Shared rate limiting and a small user cache (Redis) before running several instances; a lock for the scheduled jobs (e.g. ShedLock).
+* Refund execution through the PayHere API; vendor payouts and commission; MFA, email verification and password reset; data export/delete.
+* Full-text product search (PostgreSQL `tsvector`/`pg_trgm`) once the catalog grows.
+* The Next.js storefront and admin/vendor dashboards, and the recommendation service, which consume this API.

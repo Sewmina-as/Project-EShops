@@ -38,6 +38,30 @@ public final class User {
         this.createdAt = createdAt;
     }
 
+    /**
+     * Rebuilds a user from stored data (used by SQL repositories).
+     */
+    public static User restore(UUID id, String email, String fullName, String passwordHash, Set<Role> roles,
+                               Instant createdAt, boolean enabled, int failedLoginAttempts, Instant lockedUntil,
+                               int tokenVersion) {
+        User user = new User(id, email, fullName, passwordHash, roles, createdAt);
+        user.enabled = enabled;
+        user.failedLoginAttempts = failedLoginAttempts;
+        user.lockedUntil = lockedUntil;
+        user.tokenVersion = tokenVersion;
+        return user;
+    }
+
+    /** @return consecutive failed logins since the last success or lock expiry */
+    public synchronized int getFailedLoginAttempts() {
+        return failedLoginAttempts;
+    }
+
+    /** @return when the temporary lockout ends, or null */
+    public synchronized Instant getLockedUntil() {
+        return lockedUntil;
+    }
+
     public UUID getId() {
         return id;
     }

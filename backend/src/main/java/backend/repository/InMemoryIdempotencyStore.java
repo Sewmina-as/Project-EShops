@@ -1,5 +1,6 @@
 package backend.repository;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
@@ -10,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Temporary in-memory idempotency store. Entries expire after 24 hours. */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryIdempotencyStore implements IdempotencyStore {
 
     private static final Duration RETENTION = Duration.ofHours(24);

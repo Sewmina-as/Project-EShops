@@ -11,6 +11,13 @@ spring:
   lifecycle:
     # Give in-flight requests up to 30s to finish on shutdown (SIGTERM).
     timeout-per-shutdown-phase: 30s
+  # Database settings only matter with the "postgres" profile (application-postgres.yml). In the default in-memory
+  # mode no connection is ever opened, so migrations and the SQL initialiser stay off.
+  flyway:
+    enabled: false
+  sql:
+    init:
+      mode: never
   mvc:
     async:
       # Upper bound for async request handling; exceeding it returns 503 problem+json.
@@ -51,6 +58,10 @@ management:
       probes:
         enabled: true          # /actuator/health/liveness and /readiness for containers
       show-details: never      # becomes "when-authorized" once security exists (Phase 2)
+
+  health:
+    db:
+      enabled: false           # switched on by the postgres profile
 
 info:
   app:
@@ -120,3 +131,4 @@ app:
     metrics-password: ${APP_METRICS_PASSWORD:}
   limits:
     max-request-bytes: 1048576                   # 1 MB
+  persistence: memory          # memory | postgres  (the postgres profile sets this to postgres)

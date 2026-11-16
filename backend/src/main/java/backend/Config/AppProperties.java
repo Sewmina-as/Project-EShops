@@ -32,6 +32,8 @@ import java.util.List;
  * @param bootstrap  optional first-admin creation (Phase 5)
  * @param observability protection of the metrics endpoint (Phase 7)
  * @param limits     request size limits (Phase 7)
+ * @param persistence where data lives: {@code memory} (default, lost on restart) or {@code postgres} (Phase 8; set by the
+ *                    {@code postgres} profile)
  */
 @Validated
 @ConfigurationProperties(prefix = "app")
@@ -45,7 +47,8 @@ public record AppProperties(
         @Valid @NotNull Frontend frontend,
         @Valid @NotNull Bootstrap bootstrap,
         @Valid @NotNull Observability observability,
-        @Valid @NotNull Limits limits) {
+        @Valid @NotNull Limits limits,
+        @NotBlank String persistence) {
 
     /**
      * CORS settings.

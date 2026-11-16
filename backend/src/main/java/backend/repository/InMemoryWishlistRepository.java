@@ -1,6 +1,7 @@
 package backend.repository;
 
 import backend.model.WishlistItem;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -14,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Temporary in-memory wishlist store (lost on restart). */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryWishlistRepository implements WishlistRepository {
 
     private final Map<UUID, LinkedHashMap<Long, Instant>> lists = new ConcurrentHashMap<>();

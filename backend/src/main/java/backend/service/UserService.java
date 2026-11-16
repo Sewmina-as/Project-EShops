@@ -70,8 +70,10 @@ public class UserService {
         if (rawPassword.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
             throw new BadRequestException("Password must be at most 72 bytes long.");
         }
-        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        String hash = passwordEncoder.encode(rawPassword);
+        user.setPasswordHash(hash);
         user.resetFailedLogins();
+        userRepository.updatePassword(user.getId(), hash);
         userRepository.save(user);
     }
 
@@ -81,19 +83,19 @@ public class UserService {
      */
     public void revokeAccessTokens(User user) {
         user.bumpTokenVersion();
-        userRepository.save(user);
+        userRepository.incrementTokenVersion(user.getId());
     }
 
     /** Grants a role and stores the user. */
     public void addRole(User user, Role role) {
         user.addRole(role);
-        userRepository.save(user);
+        userRepository.updateRoles(user.getId(), user.getRoles());
     }
 
     /** Removes a role and stores the user. */
     public void removeRole(User user, Role role) {
         user.removeRole(role);
-        userRepository.save(user);
+        userRepository.updateRoles(user.getId(), user.getRoles());
     }
 
     public Optional<User> findByEmail(String email) {

@@ -1,6 +1,7 @@
 package backend.repository;
 
 import backend.model.Product;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
@@ -26,6 +27,7 @@ import java.util.function.Predicate;
  * database is connected.
  */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryProductRepository implements ProductRepository {
 
     private final Map<Long, Product> products = new ConcurrentHashMap<>();
@@ -184,6 +186,18 @@ public class InMemoryProductRepository implements ProductRepository {
                 products.put(p.id(), p.withStock(p.stock() + e.getValue(), Math.max(0, p.soldCount() - e.getValue())));
             }
         }
+    }
+
+    @Override
+    public synchronized boolean setActive(Long id, boolean active, Instant now) {
+        Product p = products.get(id);
+        if (p == null) {
+            return false;
+        }
+        products.put(id, new Product(p.id(), p.name(), p.description(), p.brand(), p.price(), p.originalPrice(),
+                p.categoryId(), p.imageUrl(), p.rating(), p.reviewCount(), p.stock(), p.soldCount(), p.featured(),
+                active, p.createdAt(), now, p.storeId()));
+        return true;
     }
 
     @Override

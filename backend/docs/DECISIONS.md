@@ -236,3 +236,44 @@ must keep its own limit. No endpoint needs large bodies (no file uploads yet).
 Multi-stage build keeps compilers out of the runtime image; the app runs as an unprivileged user; compose drops all capabilities, forbids privilege
 escalation and mounts the root filesystem read-only (only /tmp is writable). The heap is sized from the container limit and an OutOfMemoryError exits
 the process so the orchestrator restarts it.
+
+## ADR-050 Plain SQL (JdbcClient) instead of JPA (Phase 8)
+The domain model is immutable records with explicit rules, and the critical operations need exact SQL: `UPDATE ... WHERE stock >= ?` for stock,
+`UPDATE ... WHERE version = ?` for the order lock, `INSERT ... ON CONFLICT DO NOTHING` for idempotency and uniqueness, `FOR UPDATE` for carts.
+With JPA these would be fought through entities, lazy loading, cascade rules and dirty checking, and the code could not be compiled or run where it was written.
+Explicit SQL is easier to review and to reason about. Cost: more boilerplate and hand-written row mappers. The repository interfaces are unchanged, so either approach can be swapped in later.
+
+## ADR-051 Two persistence modes behind the same interfaces (Phase 8)
+`app.persistence=memory` (default) keeps the fast, database-free mode for development and most unit tests; the `postgres` profile selects the SQL repositories.
+In memory mode a stand-in DataSource and a no-op transaction manager stop Spring Boot from trying to open a connection, and Flyway/SQL init/health are switched off by properties
+(no reliance on auto-configuration class names, which changed in Boot 4). The prod profile refuses the memory mode.
+
+## ADR-052 Flyway owns the schema (Phase 8)
+All tables are created by versioned migrations, validated on start (an edited applied migration stops the app). Constraints live in the database as a second line of defence
+(`CHECK (stock >= 0)`, unique email/slug/owner/review/idempotency key, foreign keys). Migrations must stay backward compatible with the previous app version so rollbacks of the app are possible.
+
+## ADR-053 Transaction boundaries (Phase 8)
+One transaction per business operation, opened in the service: checkout; order-level and shipment-level status change together with the version check and stock release.
+Repositories join the surrounding transaction (REQUIRED) and open their own when called alone. Idempotency claim, payment recording and individual reads/writes stay outside (they must be
+visible immediately to concurrent requests). Business "failures" (not enough stock) are returned as values, not exceptions, so they never mark a transaction rollback-only.
+
+## ADR-054 Stock reservation without exceptions (Phase 8)
+`reserveStock` decrements each product with a conditional UPDATE in id order (no deadlocks); if any product fails, the ones already taken are returned inside the same transaction and the
+shortfalls are reported. No partial state is ever visible, and the check is done by the database, so two buyers of the last unit cannot both win.
+
+## ADR-055 Security-critical user fields have their own statements (Phase 8)
+`save(user)` writes only enabled/failed-login/lock state; password, roles and token version are updated by dedicated statements (`token_version = token_version + 1` is atomic).
+A login finishing while the user changes their password can therefore never restore the old password hash or an old token version.
+
+## ADR-056 Orders stored relationally with one history table (Phase 8)
+An order is a header row plus item, shipment and status-history rows (one history table with a nullable shipment id). This keeps vendor queries (`shipments.store_id`), "delivered purchase"
+checks (`order_items.product_id`) and reporting simple SQL. The aggregate is loaded with three queries per page (no N+1). Item snapshots and shipments are written once; later changes
+update status/tracking and rewrite the (small) history inside the same transaction as the version check.
+
+## ADR-057 Demo data only in dev, copied from the in-memory seeds (Phase 8)
+`DevCatalogSeeder` fills an empty database with the same 8 categories, 31 products and 3 banners as the in-memory mode by reusing those seeds, so ids and behaviour match in both modes and
+the existing tests run unchanged. Production starts empty; the catalog is created through the admin API.
+
+## ADR-058 CI proves both modes (Phase 8)
+The normal build runs in memory. A second CI job runs the entire test suite against a PostgreSQL service container (`SPRING_PROFILES_ACTIVE=dev,postgres`), so every API, concurrency and
+transaction test is exercised on the real database without duplicating tests. A focused Testcontainers test covers database-only guarantees (constraints, atomic claims) for developers with Docker.

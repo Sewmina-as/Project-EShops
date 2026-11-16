@@ -1,6 +1,7 @@
 package backend.repository;
 
 import backend.model.Category;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * Remove the seed data when the database is connected.
  */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryCategoryRepository implements CategoryRepository {
 
     // Ids 1-8 are referenced by InMemoryProductRepository's seed data.

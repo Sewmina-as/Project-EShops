@@ -2,6 +2,7 @@ package backend.repository;
 
 import backend.model.Payment;
 import backend.model.PaymentStatus;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.util.Comparator;
@@ -12,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Temporary in-memory payment store (lost on restart). Replace with a database table. */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryPaymentRepository implements PaymentRepository {
 
     private static final Comparator<Payment> NEWEST_FIRST =

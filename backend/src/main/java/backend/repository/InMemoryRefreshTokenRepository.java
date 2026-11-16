@@ -1,6 +1,7 @@
 package backend.repository;
 
 import backend.model.RefreshToken;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.util.Map;
@@ -13,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * after a restart). Replace with a database table plus a scheduled purge of expired rows.
  */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
 
     private final Map<String, RefreshToken> byHash = new ConcurrentHashMap<>();

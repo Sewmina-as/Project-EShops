@@ -27,6 +27,8 @@ import backend.repository.StockShortfall;
 import backend.repository.StoreRepository;
 import backend.util.TextSanitizer;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -99,11 +101,12 @@ public class OrderService {
     private final PricingService pricing;
     private final OrderAuditLogger audit;
     private final Clock clock;
+    private final TransactionTemplate tx;
     private final SecureRandom random = new SecureRandom();
 
     public OrderService(OrderRepository orders, CartRepository carts, ProductRepository products,
                         StoreRepository stores, IdempotencyStore idempotency, PricingService pricing,
-                        OrderAuditLogger audit, Clock clock) {
+                        OrderAuditLogger audit, Clock clock, PlatformTransactionManager transactionManager) {
         this.orders = orders;
         this.carts = carts;
         this.products = products;
@@ -112,6 +115,7 @@ public class OrderService {
         this.pricing = pricing;
         this.audit = audit;
         this.clock = clock;
+        this.tx = new TransactionTemplate(transactionManager);
     }
 
     // ------------------------------------------------------------------ customer
@@ -139,8 +143,13 @@ public class OrderService {
         }
 
         try {
-            Order order = createOrder(userId, request, now);
-            idempotency.complete(userId, idempotencyKey, order.id());
+            // One transaction (PostgreSQL): stock reservation, order, cart clean-up and the idempotency record are
+            // committed together or not at all. In memory mode this is a no-op and the compensation logic applies.
+            Order order = tx.execute(status -> {
+                Order created = createOrder(userId, request, now);
+                idempotency.complete(userId, idempotencyKey, created.id());
+                return created;
+            });
             return new PlacedOrder(OrderResponse.from(order), false);
         } catch (RuntimeException e) {
             idempotency.abort(userId, idempotencyKey); // let the client retry after fixing the problem
@@ -347,13 +356,16 @@ public class OrderService {
 
         OrderStatus derived = OrderStatus.derive(updated.stream().map(Shipment::status).toList());
         Order updatedOrder = current.withShipments(updated, derived, now, cleanNote, actor, false);
-        if (!orders.replaceIfVersion(updatedOrder, current.version())) {
-            throw new ConflictException("The order was changed by another request. Please reload and retry.");
-        }
-        for (Shipment cancelled : cancelledNow) {
-            // Only the winner of the version check gets here, so stock is released exactly once.
-            products.releaseStock(quantitiesOf(current, i -> Objects.equals(i.storeId(), cancelled.storeId())));
-        }
+        // The version check and the stock release are one unit: only the winner of the check releases stock, and a
+        // failure after it rolls the status change back too (PostgreSQL).
+        tx.executeWithoutResult(status -> {
+            if (!orders.replaceIfVersion(updatedOrder, current.version())) {
+                throw new ConflictException("The order was changed by another request. Please reload and retry.");
+            }
+            for (Shipment cancelled : cancelledNow) {
+                products.releaseStock(quantitiesOf(current, i -> Objects.equals(i.storeId(), cancelled.storeId())));
+            }
+        });
         audit.statusChanged(updatedOrder, current.status(), actor);
         return updatedOrder;
     }
@@ -392,12 +404,14 @@ public class OrderService {
                 + (refundDue ? ". Partial refund of " + shipment.subtotal() + " " + current.currency() + " required."
                 : "");
         Order updatedOrder = current.withShipments(updated, derived, now, orderNote, actorId, refundDue);
-        if (!orders.replaceIfVersion(updatedOrder, current.version())) {
-            throw new ConflictException("The order was changed by another request. Please reload and retry.");
-        }
-        if (next == OrderStatus.CANCELLED) {
-            products.releaseStock(quantitiesOf(current, i -> Objects.equals(i.storeId(), shipment.storeId())));
-        }
+        tx.executeWithoutResult(status -> {
+            if (!orders.replaceIfVersion(updatedOrder, current.version())) {
+                throw new ConflictException("The order was changed by another request. Please reload and retry.");
+            }
+            if (next == OrderStatus.CANCELLED) {
+                products.releaseStock(quantitiesOf(current, i -> Objects.equals(i.storeId(), shipment.storeId())));
+            }
+        });
         audit.shipmentChanged(updatedOrder, moved, shipment.status(), actorId);
         if (refundDue) {
             audit.partialRefundRequired(updatedOrder, moved);

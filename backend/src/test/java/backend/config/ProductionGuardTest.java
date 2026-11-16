@@ -28,7 +28,8 @@ class ProductionGuardTest {
                 new AppProperties.Frontend(frontendUrl),
                 new AppProperties.Bootstrap("", ""),
                 new AppProperties.Observability("", ""),
-                new AppProperties.Limits(1_048_576));
+                new AppProperties.Limits(1_048_576),
+                "postgres");
     }
 
     @Test
@@ -38,6 +39,17 @@ class ProductionGuardTest {
                 "https://shop.example.com");
 
         assertThat(ProductionGuard.problems(good)).isEmpty();
+    }
+
+    @Test
+    void productionWithoutADatabaseIsRefused() {
+        AppProperties base = props("Xk9v2LmQ7rT1pZc4Wd8NfB3sHy6JaE0uVgR5oTqKiMn", "1234567", "a-real-merchant-secret",
+                "https://shop.example.com", "https://api.example.com/notify", "https://shop.example.com");
+        AppProperties inMemory = new AppProperties(base.cors(), base.httpClient(), base.security(), base.catalog(),
+                base.orders(), base.payments(), base.frontend(), base.bootstrap(), base.observability(),
+                base.limits(), "memory");
+
+        assertThat(ProductionGuard.problems(inMemory)).anyMatch(p -> p.contains("app.persistence"));
     }
 
     @Test

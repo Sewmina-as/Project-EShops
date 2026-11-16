@@ -2,6 +2,7 @@ package backend.repository;
 
 import backend.model.Banner;
 import backend.model.BannerPlacement;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /** Temporary in-memory banner store seeded with the three banners of the storefront design. */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryBannerRepository implements BannerRepository {
 
     private final ConcurrentSkipListMap<Long, Banner> byId = new ConcurrentSkipListMap<>();

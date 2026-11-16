@@ -1,6 +1,7 @@
 package backend.repository;
 
 import backend.model.User;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
 import java.util.Comparator;
@@ -15,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * when PostgreSQL is connected.
  */
 @Repository
+@ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryUserRepository implements UserRepository {
 
     private final Map<UUID, User> byId = new ConcurrentHashMap<>();
@@ -48,5 +50,22 @@ public class InMemoryUserRepository implements UserRepository {
     @Override
     public void save(User user) {
         byId.put(user.getId(), user);
+    }
+
+    // The in-memory store hands out the same User instance to everybody, so the caller's change is already visible.
+
+    @Override
+    public void updatePassword(UUID userId, String passwordHash) {
+        // already applied to the shared instance
+    }
+
+    @Override
+    public void updateRoles(UUID userId, java.util.Set<backend.model.Role> roles) {
+        // already applied to the shared instance
+    }
+
+    @Override
+    public void incrementTokenVersion(UUID userId) {
+        // already applied to the shared instance
     }
 }

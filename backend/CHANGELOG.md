@@ -2,6 +2,26 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com). Newest first.
 
+## [0.8.0] - 2026-11-10 - Phase 8: PostgreSQL, Flyway and real transactions
+
+### Added
+- PostgreSQL persistence through plain SQL (`JdbcClient`) for every store: users, refresh tokens, idempotency keys, categories, products, banners, stores,
+  carts, orders (with items, shipments and status history), payments, reviews, wishlists, newsletter subscribers.
+- Flyway migrations: `V1__baseline_schema.sql` (tables, constraints incl. `CHECK (stock >= 0)`, uniqueness for email, slugs, one store per user, one review per product) and `V2__indexes.sql`.
+- Two persistence modes: `memory` (default) and `postgres` (profile `postgres`, `application-postgres.yml`); stand-in DataSource/transaction manager keep memory mode free of any database.
+- Real transactions: checkout (reservation + order + cart + idempotency record) and order/shipment status changes with stock release are atomic.
+- Atomic stock reservation in SQL (all-or-nothing, no exceptions needed), single-statement rating statistics, optimistic order locking, atomic idempotency claim and refresh-token revocation.
+- `DevCatalogSeeder` (dev + postgres) loads the demo catalog; `MaintenanceJob` purges old refresh tokens and idempotency keys.
+- Docker Compose with a PostgreSQL service; CI job running the **entire test suite against PostgreSQL**; `PostgresPersistenceTest` (Testcontainers, skipped without Docker).
+- Production guard: the prod profile requires the database.
+- Docs: database sections in README and OPERATIONS (backup, restore, upgrades, pool monitoring), SECURITY updates, ADR-050 to ADR-058.
+
+### Changed
+- `UserRepository` gains `updatePassword`, `updateRoles`, `incrementTokenVersion` (security-critical fields are never overwritten by a stale save); `ProductRepository` gains `setActive`.
+- Deactivating a product no longer rewrites its stock; the SQL `update` leaves sales, rating and review figures untouched.
+- `OrderService` uses a `TransactionTemplate` (no-op in memory mode).
+- New dependencies: JDBC starter, Flyway, PostgreSQL driver, Testcontainers (test).
+
 ## [0.7.0] - 2026-11-10 - Phase 7: Docker, CI, observability and hardening
 
 ### Added

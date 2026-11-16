@@ -7,8 +7,8 @@ How to run, watch and troubleshoot the ShopKart backend. Updated with every phas
 | How | Command | Notes |
 |---|---|---|
 | Local, dev profile | `mvn spring-boot:run` | Demo accounts, Swagger, fake PayHere, emails logged to the console |
-| Container | `cp .env.example .env`, edit it, `docker compose up --build` | Profile `prod` by default: refuses to start with dev secrets or http URLs |
-| Container, quick try | `SPRING_PROFILES_ACTIVE=dev docker compose up --build` | Uses the built-in dev settings |
+| Container | `cp .env.example .env`, edit it, `docker compose up --build` | Profiles `prod,postgres` by default, with a PostgreSQL container; refuses to start with dev secrets or http URLs |
+| Container, quick try | `SPRING_PROFILES_ACTIVE=dev,postgres docker compose up --build` | Built-in dev settings, demo accounts and catalog in the database |
 | Jar | `java -jar target/backend-0.0.1-SNAPSHOT.jar` | Set the environment variables first |
 
 The image is a multi-stage build (Maven build, small JRE runtime), runs as a non-root user, sizes the heap from the container memory limit,
@@ -25,9 +25,31 @@ and in compose runs with a read-only filesystem, no Linux capabilities and no pr
 | `APP_BOOTSTRAP_ADMIN_EMAIL`, `APP_BOOTSTRAP_ADMIN_PASSWORD` | first start only | Creates the first admin if none exists; remove afterwards |
 | `APP_METRICS_USERNAME`, `APP_METRICS_PASSWORD` | no | Prometheus scraper credentials; blank closes the metrics endpoints |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | behind a proxy | `native` only when a trusted proxy overwrites `X-Forwarded-For` |
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | yes (profile `postgres`) | PostgreSQL connection; add `?sslmode=require` for a remote database |
+| `POSTGRES_PASSWORD` | compose only | Password of the compose database (also given to the API) |
+| `DB_POOL_SIZE` | no | Connection pool size per instance (default 10) |
 | `PORT` | no | Default 8080 |
 
 Start-up fails fast with one message listing every problem (missing values, development secrets, http URLs, wildcard CORS).
+
+## Database (PostgreSQL)
+
+* **Schema**: Flyway applies `src/main/resources/db/migration/V*.sql` at start-up and records them in `flyway_schema_history`. A new version = a new file; applied files are never edited
+  (the app refuses to start if a checksum changed). Run migrations as a database user that may create tables; for day-to-day running use a restricted user (see SECURITY.md).
+* **Connections**: Hikari pool (default 10, 5 s wait for a free connection). Size `DB_POOL_SIZE` x instances below the server's `max_connections`.
+* **Health and metrics**: `/actuator/health` includes the database; pool metrics (`hikaricp_connections_active`, `_pending`, `_timeout_total`) appear in Prometheus.
+  Alert on pending connections above 0 for several minutes and on any `hikaricp_connections_timeout_total` increase.
+* **Housekeeping**: an hourly job deletes refresh tokens expired for over a day and idempotency keys older than two days.
+* **Backups** (do this before going live, and test restoring):
+  ```bash
+  docker compose exec postgres pg_dump -U shopkart -Fc shopkart > shopkart-$(date +%F).dump          # backup
+  docker compose exec -T postgres pg_restore -U shopkart -d shopkart --clean --if-exists < shopkart-2026-11-10.dump   # restore
+  ```
+  Encrypt backups, keep several generations off the server, and for managed PostgreSQL enable point-in-time recovery.
+* **Upgrades**: deploy the new version; Flyway migrates on start. For risky migrations take a backup first. Rolling back the app does not roll back the schema:
+  write migrations so the previous version keeps working (add columns, do not rename or drop in the same release).
+* **First start**: an empty database gets the schema only. Create categories and products through the admin API (the demo catalog is created only with the `dev` profile).
+* **Multiple instances**: safe for data (atomic SQL), but rate limits and the unpaid-order job are per instance until a shared limiter/lock is added.
 
 ## Health
 
@@ -91,4 +113,4 @@ Run it against the dev profile with the auth rate limit raised.
 
 ## Known gaps (tracked for later phases)
 
-Data is in memory (database phase next); rate-limit counters and the unpaid-order job assume one instance; no real email provider; no refunds API.
+Rate-limit counters and the unpaid-order job assume one instance; no real email provider; no refunds API; the user lookup done for every authenticated request is not cached yet.

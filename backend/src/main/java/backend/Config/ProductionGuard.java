@@ -35,6 +35,11 @@ public class ProductionGuard implements InitializingBean {
     static List<String> problems(AppProperties p) {
         List<String> problems = new ArrayList<>();
 
+        if (!"postgres".equals(p.persistence())) {
+            problems.add("app.persistence must be postgres in production (activate the postgres profile); "
+                    + "in-memory data is lost on restart");
+        }
+
         String jwtSecret = p.security().jwt().secret().toLowerCase(Locale.ROOT);
         if (jwtSecret.contains("dev-only") || jwtSecret.contains("changeme")) {
             problems.add("app.security.jwt.secret looks like a development value");

@@ -47,6 +47,9 @@ public interface ProductRepository {
      */
     void applyReviewChange(Long productId, int countDelta, double ratingSumDelta);
 
+    /** Switches a product's visibility without touching stock or sales figures. @return false if unknown */
+    boolean setActive(Long id, boolean active, Instant now);
+
     /** Hides every product of the store from the public catalog (store suspended or rejected). @return how many changed */
     int deactivateByStore(UUID storeId, Instant now);
 

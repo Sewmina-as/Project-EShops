@@ -197,9 +197,7 @@ public class ProductService {
 
     private void deactivateProduct(Product p) {
         if (p.active()) {
-            products.update(new Product(p.id(), p.name(), p.description(), p.brand(), p.price(), p.originalPrice(),
-                    p.categoryId(), p.imageUrl(), p.rating(), p.reviewCount(), p.stock(), p.soldCount(),
-                    p.featured(), false, p.createdAt(), clock.instant(), p.storeId()));
+            products.setActive(p.id(), false, clock.instant());   // never rewrites stock or sales figures
         }
     }
 
