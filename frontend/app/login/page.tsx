@@ -56,8 +56,8 @@ export default function LoginPage() {
         await register({ email, password, fullName });
       }
       router.push("/");
-    } catch (err: any) {
-      setError(err?.message || "An error occurred during authentication.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An error occurred during authentication.");
     } finally {
       setIsSubmitting(false);
     }

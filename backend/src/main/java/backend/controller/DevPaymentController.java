@@ -20,7 +20,7 @@ import java.util.UUID;
 
 /** <b>DEV PROFILE ONLY.</b> Simulates PayHere paying (or failing) one of the caller's orders. Absent in prod. */
 @RestController
-@Profile("dev")
+@Profile("dev & !prod")
 @RequestMapping("/api/v1/dev/payments")
 @Tag(name = "Dev tools", description = "Only available in the dev profile")
 public class DevPaymentController {

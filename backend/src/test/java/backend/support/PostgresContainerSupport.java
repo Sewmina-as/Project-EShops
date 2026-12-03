@@ -16,6 +16,15 @@ public final class PostgresContainerSupport {
     private PostgresContainerSupport() {
     }
 
+    /** Caller provisions a disposable database and supplies the Spring datasource settings. */
+    public static boolean useExternalDatabase() {
+        return Boolean.parseBoolean(System.getenv("ESHOP_TEST_DATABASE"));
+    }
+
+    public static boolean databaseAvailable() {
+        return useExternalDatabase() || isDockerAvailable();
+    }
+
     /** @return true if a Docker daemon can be reached */
     public static boolean isDockerAvailable() {
         try {

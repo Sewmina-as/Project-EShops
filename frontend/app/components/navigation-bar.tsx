@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Menu, ChevronDown, Sparkles } from "lucide-react";
+import { Menu, ChevronDown } from "lucide-react";
 import { CATEGORIES } from "../data/mock-data";
 
 export default function NavigationBar() {

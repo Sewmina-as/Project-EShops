@@ -18,6 +18,15 @@ public interface OrderRepository {
     /** Looks an order up by its public reference (used by payment notifications). */
     Optional<Order> findByOrderNumber(String orderNumber);
 
+    /** Read inside a payment transaction. JDBC locks the parent even when no payment attempt exists yet. */
+    default Optional<Order> findByIdForPayment(UUID id) {
+        return findById(id);
+    }
+
+    default Optional<Order> findByNumberForPayment(String number) {
+        return findByOrderNumber(number);
+    }
+
     /** @return true if the user has a DELIVERED order containing the product (verified purchase) */
     boolean existsDeliveredPurchase(UUID userId, Long productId);
 

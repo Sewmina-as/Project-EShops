@@ -18,13 +18,13 @@ import java.math.BigDecimal;
 import java.util.Set;
 
 /**
- * Creates two well-known accounts so the API can be tried immediately.
+ * Creates demo customer, admin and vendor accounts for local development.
  *
- * <p><b>DEV PROFILE ONLY</b> ({@code @Profile("dev")}): the password is public knowledge, so
- * this class must never run in production. Accounts live in memory and vanish on restart.
+ * <p><b>DEV PROFILE ONLY</b> ({@code @Profile("dev & !prod")}): the password is public knowledge, so
+ * this class must never run in production. With PostgreSQL the seeded accounts persist across restarts.
  */
 @Component
-@Profile("dev")
+@Profile("dev & !prod")
 public class DevDataSeeder implements ApplicationRunner {
 
     public static final String ADMIN_EMAIL = "admin@shopkart.local";

@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { UserResponse, LoginRequest, RegisterRequest } from "../types";
-import { getCurrentUser, login as apiLogin, logout as apiLogout, register as apiRegister, tokenStorage } from "../lib/api";
+import { ApiError, getCurrentUser, login as apiLogin, logout as apiLogout, register as apiRegister, tokenStorage } from "../lib/api";
 
 interface AuthContextType {
   user: UserResponse | null;
@@ -20,28 +20,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const fetchProfile = useCallback(async () => {
+  const fetchProfile = useCallback(() => {
     const token = tokenStorage.getAccessToken();
-    if (!token) {
-      setUser(null);
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      const profile = await getCurrentUser();
-      setUser(profile);
-    } catch {
-      // Token expired or invalid
-      tokenStorage.clearTokens();
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
+    const pending = token ? getCurrentUser() : Promise.resolve(null);
+    return pending.then((profile) => {
+      if (token === tokenStorage.getAccessToken()) setUser(profile);
+    }).catch((error: unknown) => {
+      if (token === tokenStorage.getAccessToken() && error instanceof ApiError && error.status === 401) {
+        tokenStorage.clearTokens();
+        setUser(null);
+      }
+      throw error;
+    }).finally(() => setIsLoading(false));
   }, []);
 
   useEffect(() => {
-    fetchProfile();
+    // An offline startup can be retried with the existing session.
+    void fetchProfile().catch(() => {});
   }, [fetchProfile]);
 
   const handleLogin = async (credentials: LoginRequest) => {

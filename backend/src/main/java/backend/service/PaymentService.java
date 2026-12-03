@@ -20,6 +20,7 @@ import backend.repository.PaymentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -40,8 +41,8 @@ import java.util.UUID;
  *   <li>PayHere calls our notify URL server-to-server. {@link #handleNotification} verifies the signature,
  *       merchant id, amount and currency, then confirms the order. The browser redirect alone is never trusted.</li>
  * </ol>
- * Notifications may arrive more than once or out of order: a SUCCESS is never downgraded, confirming is
- * idempotent, and a payment that arrives after the order was cancelled is recorded and flagged for refund.
+ * A chargeback supersedes success for the same attempt. Replayed notifications preserve a dispute, and a
+ * payment that arrives after the order was cancelled is recorded and flagged for refund.
  */
 @Service
 public class PaymentService {
@@ -78,8 +79,9 @@ public class PaymentService {
      * @throws ResourceNotFoundException if the order is not the caller's
      * @throws ConflictException         if the order is not an online order waiting for payment
      */
+    @Transactional
     public PaymentCheckoutResponse startCheckout(UUID userId, UUID orderId) {
-        Order order = orders.findById(orderId).filter(o -> o.userId().equals(userId))
+        Order order = orders.findByIdForPayment(orderId).filter(o -> o.userId().equals(userId))
                 .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
         if (order.paymentMethod() != PaymentMethod.ONLINE || order.status() != OrderStatus.PENDING_PAYMENT) {
             throw new ConflictException("This order is not waiting for an online payment.");
@@ -125,6 +127,7 @@ public class PaymentService {
      * @throws BadRequestException       if the notification is malformed, forged or inconsistent with the order
      * @throws ResourceNotFoundException if the order reference is unknown
      */
+    @Transactional
     public void handleNotification(Map<String, String> params, String ip) {
         String merchantId = params.get("merchant_id");
         String orderRef = params.get("order_id");
@@ -147,7 +150,7 @@ public class PaymentService {
         }
 
         // 2. Consistency with our own records.
-        Order order = orders.findByOrderNumber(orderRef)
+        Order order = orders.findByNumberForPayment(orderRef)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", orderRef));
         BigDecimal paid;
         try {
@@ -166,14 +169,15 @@ public class PaymentService {
         Instant now = clock.instant();
         Payment payment = findOrCreatePayment(order, gatewayPaymentId, now);
 
-        if (payment.status() == PaymentStatus.SUCCESS && status != PaymentStatus.CHARGEDBACK) {
+        if (payment.status() == PaymentStatus.CHARGEDBACK
+                || (payment.status() == PaymentStatus.SUCCESS && status != PaymentStatus.CHARGEDBACK)) {
             audit.info("event=PAYMENT_DUPLICATE_NOTIFICATION orderId={} status={}", order.id(), status);
             return; // never downgrade a successful payment
         }
 
         String note = null;
         if (status == PaymentStatus.SUCCESS) {
-            // Confirm first, record second: if we crash in between, PayHere's retry finishes the job.
+            // PostgreSQL commits the order change and payment result together.
             OrderService.PaymentOutcome outcome = orderService.confirmPayment(order.id(), gatewayPaymentId);
             if (outcome == OrderService.PaymentOutcome.ORDER_CANCELLED) {
                 note = "Payment received after the order was cancelled; refund required.";
@@ -215,7 +219,7 @@ public class PaymentService {
             }
         }
         for (Payment p : existing) {
-            if (!p.status().isFinal()) {
+            if (p.gatewayPaymentId() == null && !p.status().isFinal()) {
                 return p;
             }
         }

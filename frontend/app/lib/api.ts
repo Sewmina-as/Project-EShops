@@ -16,12 +16,14 @@ export const API_BASE_URL =
 
 const API_V1 = `${API_BASE_URL}/api/v1`;
 
+type FieldIssue = { field: string; message: string };
+
 export class ApiError extends Error {
   status: number;
   code?: string;
-  errors?: Record<string, string>;
+  errors?: FieldIssue[];
 
-  constructor(message: string, status: number, code?: string, errors?: Record<string, string>) {
+  constructor(message: string, status: number, code?: string, errors?: FieldIssue[]) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -86,7 +88,7 @@ async function request<T>(
   if (!res.ok) {
     let errorMessage = `HTTP error ${res.status}`;
     let code: string | undefined;
-    let errors: Record<string, string> | undefined;
+    let errors: FieldIssue[] | undefined;
 
     try {
       const errorJson = await res.json();
@@ -110,7 +112,7 @@ async function request<T>(
 // Map backend ProductResponse to frontend Product model
 function mapBackendProduct(p: BackendProductResponse): Product {
   return {
-    id: p.id,
+    id: String(p.id),
     name: p.name,
     category: p.category || (p.categorySlug ? p.categorySlug.toUpperCase() : "General"),
     price: p.price,
@@ -299,4 +301,18 @@ export async function logout(): Promise<void> {
  */
 export async function getCurrentUser(): Promise<UserResponse> {
   return await request<UserResponse>("/users/me", {}, true);
+}
+
+export function subscribeToNewsletter(email: string): Promise<{ message: string }> {
+  return request("/newsletter/subscribers", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function submitNewsletterToken(action: "confirm" | "unsubscribe", token: string): Promise<void> {
+  return request("/newsletter/" + action, {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
 }

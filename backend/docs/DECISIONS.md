@@ -147,7 +147,7 @@ inside the order, so the customer still pays once and no payment code has to cha
 
 ## ADR-030 Never trust the browser redirect; verify the server notification (Phase 5)
 An order is confirmed only by a notification whose MD5 signature (constant-time compare), merchant id, order reference, amount and
-currency all match our records. Duplicates are harmless (SUCCESS is never downgraded, confirming is idempotent). The merchant secret
+currency all match our records. On PostgreSQL, payment writers lock the parent order row before reading attempts. The order confirmation and payment record commit together. A dispute supersedes success and remains terminal for that attempt. The merchant secret
 and the checkout hash are computed on the server only.
 
 ## ADR-031 Late payments are recorded, not lost (Phase 5)
@@ -155,7 +155,7 @@ If money arrives for an order that already expired or was cancelled, the stock i
 "refund required" note and an audit event, and appears in the admin payment list.
 
 ## ADR-032 Payment simulation only in dev (Phase 5)
-`DevPaymentSimulator` and its controller exist only under `@Profile("dev")`. They build a genuinely signed notification and call the same
+`DevPaymentSimulator` and its controller exist only under `@Profile("dev & !prod")`. They build a genuinely signed notification and call the same
 handler as PayHere, so the verification code is exercised without a PayHere account. Credentials for real sandbox use come from environment variables.
 
 ## ADR-033 Reviews need a delivered purchase; statistics are kept incrementally (Phase 5)

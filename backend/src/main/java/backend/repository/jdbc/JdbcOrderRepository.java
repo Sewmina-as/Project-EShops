@@ -155,6 +155,18 @@ public class JdbcOrderRepository implements OrderRepository {
     }
 
     @Override
+    public Optional<Order> findByIdForPayment(UUID key) {
+        return hydrate(jdbc.sql("SELECT " + HEADER_COLUMNS + " FROM orders WHERE id = :key FOR UPDATE")
+                .param("key", key).query((rs, i) -> header(rs)).list()).stream().findFirst();
+    }
+
+    @Override
+    public Optional<Order> findByNumberForPayment(String key) {
+        return hydrate(jdbc.sql("SELECT " + HEADER_COLUMNS + " FROM orders WHERE order_number = :key FOR UPDATE")
+                .param("key", key).query((rs, i) -> header(rs)).list()).stream().findFirst();
+    }
+
+    @Override
     public boolean existsDeliveredPurchase(UUID userId, Long productId) {
         return Boolean.TRUE.equals(jdbc.sql("SELECT EXISTS (SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id "
                         + "WHERE o.user_id = :u AND o.status = 'DELIVERED' AND i.product_id = :p)")

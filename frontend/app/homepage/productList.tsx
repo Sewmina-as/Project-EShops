@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import "./productList.css";
 
 export interface Product {
@@ -29,27 +29,23 @@ function ProductList({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadProducts = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`${API_URL}/products`, { signal });
-      if (!res.ok) throw new Error(`Server responded with ${res.status}`);
-      const data: Product[] = await res.json();
-      setProducts(data);
-    } catch (err) {
-      if ((err as Error).name === "AbortError") return;
-      setError("We couldn't load the products. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    loadProducts(controller.signal);
+    async function readProducts() {
+      const res = await fetch(`${API_URL}/products`, { signal: controller.signal });
+      if (!res.ok) throw new Error(`Server responded with ${res.status}`);
+      return (await res.json()) as Product[];
+    }
+    void readProducts().then((items) => {
+      if (!controller.signal.aborted) setProducts(items);
+    }).catch(() => {
+      if (!controller.signal.aborted) setError("We couldn't load the products. Please try again.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
     return () => controller.abort();
-  }, [loadProducts]);
+  }, [attempt]);
 
   const formatPrice = (value: number) =>
     new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
@@ -83,7 +79,11 @@ function ProductList({
         {!loading && error && (
           <div className="products-state" role="alert">
             <p>{error}</p>
-            <button className="products-btn" onClick={() => loadProducts()}>
+            <button className="products-btn" onClick={() => {
+              setLoading(true);
+              setError(null);
+              setAttempt((previous) => previous + 1);
+            }}>
               Try again
             </button>
           </div>

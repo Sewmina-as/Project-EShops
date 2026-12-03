@@ -18,7 +18,7 @@ import java.util.UUID;
  * amount and idempotency checks are all exercised. The bean does not exist in any other profile.
  */
 @Service
-@Profile("dev")
+@Profile("dev & !prod")
 public class DevPaymentSimulator {
 
     /** Outcome to simulate. */

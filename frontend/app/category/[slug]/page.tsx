@@ -32,6 +32,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     if (mockCat) {
       category = {
         id: 0,
+        imageUrl: null,
         slug,
         name: mockCat.name,
         displayOrder: 1,

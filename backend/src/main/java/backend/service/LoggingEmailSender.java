@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
  * never be active in production.
  */
 @Component
-@Profile("dev")
+@Profile("dev & !prod")
 public class LoggingEmailSender implements EmailSender {
 
     private static final Logger log = LoggerFactory.getLogger(LoggingEmailSender.class);

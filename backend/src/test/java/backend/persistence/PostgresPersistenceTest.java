@@ -8,6 +8,7 @@ import backend.repository.OrderRepository;
 import backend.repository.ProductRepository;
 import backend.repository.RefreshTokenRepository;
 import backend.repository.StockShortfall;
+import backend.service.DevPaymentSimulator;
 import backend.service.UserService;
 import backend.support.ApiClient;
 import backend.support.PostgresContainerSupport;
@@ -46,11 +47,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(properties = "app.security.rate-limit.auth-requests=1000")
 @ActiveProfiles({"dev", "postgres"})
 @AutoConfigureMockMvc
-@EnabledIf("backend.support.PostgresContainerSupport#isDockerAvailable")
+@EnabledIf("backend.support.PostgresContainerSupport#databaseAvailable")
 class PostgresPersistenceTest {
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
+        if (PostgresContainerSupport.useExternalDatabase()) return;
         registry.add("spring.datasource.url", PostgresContainerSupport::jdbcUrl);
         registry.add("spring.datasource.username", PostgresContainerSupport::username);
         registry.add("spring.datasource.password", PostgresContainerSupport::password);
@@ -58,6 +60,8 @@ class PostgresPersistenceTest {
 
     @Autowired
     private JdbcClient jdbc;
+    @Autowired
+    private DevPaymentSimulator simulator;
     @Autowired
     private MockMvc mvc;
     @Autowired
@@ -91,6 +95,25 @@ class PostgresPersistenceTest {
         }
         pool.shutdown();
         return results;
+    }
+
+    @Test
+    void concurrentSuccessfulNotificationsCreateOnePaymentAndOneConfirmation() throws Exception {
+        ApiClient api = new ApiClient(mvc);
+        var customer = api.newCustomer();
+        long productId = api.newProduct(api.admin(), "1000.00", 5);
+        api.addToCart(customer.bearer(), productId, 1);
+        UUID orderId = UUID.fromString(api.placeOrder(customer.bearer(), "ONLINE"));
+        UUID userId = orders.findById(orderId).orElseThrow().userId();
+
+        runConcurrently(4, () -> {
+            simulator.simulate(userId, orderId, DevPaymentSimulator.Result.SUCCESS, "127.0.0.1");
+            return true;
+        });
+
+        assertThat(jdbc.sql("SELECT count(*) FROM payments WHERE order_id = :id AND status = 'SUCCESS'")
+                .param("id", orderId).query(Long.class).single()).isEqualTo(1);
+        assertThat(orders.findById(orderId).orElseThrow().history()).hasSize(2);
     }
 
     @Test

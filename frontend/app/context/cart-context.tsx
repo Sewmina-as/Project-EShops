@@ -15,13 +15,11 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  // Start with 3 items as displayed in the screenshot design
-  const [cartCount, setCartCount] = useState<number>(3);
   const [cartItems, setCartItems] = useState<{ product: Product; quantity: number }[]>([]);
+  const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const addToCart = (product: Product) => {
-    setCartCount((prev) => prev + 1);
     setCartItems((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
@@ -38,13 +36,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeFromCart = (productId: string) => {
-    setCartItems((prev) => {
-      const item = prev.find((i) => i.product.id === productId);
-      if (item) {
-        setCartCount((c) => Math.max(0, c - item.quantity));
-      }
-      return prev.filter((i) => i.product.id !== productId);
-    });
+    setCartItems((prev) => prev.filter((item) => item.product.id !== productId));
   };
 
   const clearToast = () => {

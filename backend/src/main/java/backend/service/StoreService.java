@@ -21,6 +21,7 @@ import backend.util.TextSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -122,6 +123,7 @@ public class StoreService {
      *
      * @throws ConflictException if the move is not allowed from the store's current status
      */
+    @Transactional
     public StoreResponse changeStatus(UUID storeId, StoreStatus next, String note, UUID adminId) {
         Store current = stores.findById(storeId).orElseThrow(() -> new ResourceNotFoundException("Store", storeId));
         if (!current.status().canTransitionTo(next)) {

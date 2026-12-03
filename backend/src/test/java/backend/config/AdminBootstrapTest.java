@@ -1,7 +1,5 @@
-package backend.account;
+package backend.config;
 
-import backend.config.AdminBootstrap;
-import backend.config.AppProperties;
 import backend.dto.UserResponse;
 import backend.model.Role;
 import backend.service.UserService;

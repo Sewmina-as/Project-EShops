@@ -28,7 +28,7 @@ import java.util.Optional;
  * and does nothing when categories already exist. Production starts with an empty catalog (create it through the admin API).
  */
 @Component
-@Profile("dev")
+@Profile("dev & !prod")
 @ConditionalOnProperty(prefix = "app", name = "persistence", havingValue = "postgres")
 @Order(1) // before DevDataSeeder, whose vendor products need categories
 public class DevCatalogSeeder implements ApplicationRunner {

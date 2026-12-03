@@ -93,12 +93,15 @@ class StoreApiTest {
     void rejectedStoresCanBeCorrectedAndResubmitted() throws Exception {
         ApiClient api = new ApiClient(mvc);
         String admin = api.admin();
-        String bearer = api.newCustomer().bearer();
-        String storeId = applyForStore(bearer, uniqueName());
+        var applicant = api.newCustomer();
+        String storeId = applyForStore(applicant.bearer(), uniqueName());
 
         setStatus(admin, storeId, "REJECTED", 200);
+        mvc.perform(get("/api/v1/vendor/store").header("Authorization", applicant.bearer()))
+                .andExpect(status().isUnauthorized());
+        String bearer = api.login(applicant.email(), ApiClient.PASSWORD);
         mvc.perform(get("/api/v1/vendor/store").header("Authorization", bearer))
-                .andExpect(jsonPath("$.status").value("REJECTED"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
 
         mvc.perform(put("/api/v1/vendor/store").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content(storeBody("Better description shop")))

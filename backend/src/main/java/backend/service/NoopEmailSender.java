@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
  * going live; until then newsletter confirmation emails cannot be delivered.
  */
 @Component
-@Profile("!dev")
+@Profile("!dev | prod")
 public class NoopEmailSender implements EmailSender {
 
     private static final Logger log = LoggerFactory.getLogger(NoopEmailSender.class);

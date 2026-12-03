@@ -153,6 +153,27 @@ class PaymentApiTest {
     }
 
     @Test
+    void replayedSuccessPreservesChargeback() throws Exception {
+        ApiClient api = api();
+        String[] order = onlineOrder(api, api.admin());
+        String orderNumber = api.orderNumber(order[0], order[1]);
+        String merchant = props.payments().merchantId();
+
+        for (String code : new String[]{"2", "-3", "2"}) {
+            mvc.perform(post("/api/v1/payments/payhere/notify").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                            .param("merchant_id", merchant).param("order_id", orderNumber)
+                            .param("payment_id", "DISPUTE-" + orderNumber).param("payhere_amount", "2350.00")
+                            .param("payhere_currency", "LKR").param("status_code", code)
+                            .param("md5sig", signer.notificationSignature(merchant, orderNumber, "2350.00", "LKR", code)))
+                    .andExpect(status().isOk());
+        }
+
+        mvc.perform(get("/api/v1/payments/orders/" + order[1]).header("Authorization", order[0]))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("CHARGEDBACK"));
+    }
+
+    @Test
     void forgedWrongAmountAndIncompleteNotificationsAreRejected() throws Exception {
         ApiClient api = api();
         String[] order = onlineOrder(api, api.admin());
