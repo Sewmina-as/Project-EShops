@@ -24,7 +24,7 @@
     <description>ShopKart e-commerce backend</description>
     <properties>
         <java.version>21</java.version>
-        <springdoc.version>3.0.1</springdoc.version>
+        <springdoc.version>3.2.1</springdoc.version>
     </properties>
     <dependencies>
         <!-- REST controllers, Jackson 3, embedded Tomcat (Boot 4 name for the old starter-web) -->
