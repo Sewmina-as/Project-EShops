@@ -75,7 +75,7 @@ public class InMemoryProductRepository implements ProductRepository {
         long id = sequence.incrementAndGet();
         // Higher id = newer, so the NEWEST sort is predictable.
         Instant created = now.minus(40 - id, ChronoUnit.DAYS);
-        products.put(id, new Product(id, name, "Dummy description for " + name + ".", brand,
+        products.put(id, new Product(id, name, name + " from the " + brand + " collection.", brand,
                 new BigDecimal(price), original == null ? null : new BigDecimal(original), categoryId,
                 "https://picsum.photos/seed/shopkart-" + id + "/400/400", rating, reviews, stock, sold,
                 featured, active, created, created, null));

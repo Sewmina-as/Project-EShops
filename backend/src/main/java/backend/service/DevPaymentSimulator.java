@@ -36,17 +36,20 @@ public class DevPaymentSimulator {
     private final OrderRepository orders;
     private final PayHereSigner signer;
     private final String currencyOverride;
+    private final boolean simulatorEnabled;
 
     public DevPaymentSimulator(PaymentService paymentService, OrderRepository orders, PayHereSigner signer,
                                AppProperties props) {
         this.paymentService = paymentService;
         this.orders = orders;
         this.signer = signer;
+        this.simulatorEnabled = props.payments().sandbox() && "1200000".equals(props.payments().merchantId());
         this.currencyOverride = props.catalog().currency();
     }
 
     /** Simulates a gateway notification for one of the caller's orders. */
     public void simulate(UUID userId, UUID orderId, Result result, String ip) {
+        if (!simulatorEnabled) throw new backend.exception.ConflictException("Simulation is disabled for configured merchants.");
         Order order = orders.findById(orderId).filter(o -> o.userId().equals(userId))
                 .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
         String amount = PaymentService.formatAmount(order.total());

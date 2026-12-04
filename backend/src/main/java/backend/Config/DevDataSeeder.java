@@ -45,10 +45,12 @@ public class DevDataSeeder implements ApplicationRunner {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void run(ApplicationArguments args) {
         seed(ADMIN_EMAIL, "Dev Admin", Set.of(Role.ADMIN, Role.CUSTOMER));
         seed(CUSTOMER_EMAIL, "Dev Customer", Set.of(Role.CUSTOMER));
         seedVendor();
+        seedSecondStore();
         log.warn("DEV accounts seeded: {}, {} and {} (password in DevDataSeeder). Never use in production.",
                 ADMIN_EMAIL, CUSTOMER_EMAIL, VENDOR_EMAIL);
     }
@@ -59,18 +61,31 @@ public class DevDataSeeder implements ApplicationRunner {
         }
     }
 
+    private void seedSecondStore() {
+        String email = "studio@kadevia.local";
+        if (userService.findByEmail(email).isPresent()) return;
+        User owner = userService.createUser(email, DEV_PASSWORD, "Lanka Studio", Set.of(Role.CUSTOMER));
+        Store store = storeService.createApproved(owner, "Lanka Studio", "Small-batch stationery and home goods.");
+        productService.createForStore(store.id(), new ProductRequest("Coastline Journal",
+                "A clothbound ruled journal for field notes and daily plans.", "Lanka Studio",
+                new BigDecimal("1250.00"), null, 7L, "/coastline-journal.webp", 48, true, true));
+        productService.createForStore(store.id(), new ProductRequest("Desk Companion Set",
+                "A matching journal and pen set for a home office.", "Lanka Studio",
+                new BigDecimal("2450.00"), null, 7L, "/desk-set.webp", 16, true, true));
+    }
+
     /** A vendor with an approved demo store and two products, so the vendor flows can be tried immediately. */
     private void seedVendor() {
         if (userService.findByEmail(VENDOR_EMAIL).isPresent()) {
             return;
         }
         User vendor = userService.createUser(VENDOR_EMAIL, DEV_PASSWORD, "Dev Vendor", Set.of(Role.CUSTOMER));
-        Store store = storeService.createApproved(vendor, "Demo Vendor Store", "A demo store seeded for development.");
-        productService.createForStore(store.id(), new ProductRequest("Demo Vendor Lamp", "Seeded demo product.",
-                "DemoBrand", new BigDecimal("1500.00"), new BigDecimal("1900.00"), 3L,
-                "https://picsum.photos/seed/vendor-lamp/400/400", 25, false, true));
-        productService.createForStore(store.id(), new ProductRequest("Demo Vendor Notebook", "Seeded demo product.",
-                "DemoBrand", new BigDecimal("450.00"), null, 7L, "https://picsum.photos/seed/vendor-notebook/400/400",
+        Store store = storeService.createApproved(vendor, "Cinnamon Desk", "Desk lighting and stationery for everyday work.");
+        productService.createForStore(store.id(), new ProductRequest("Arc Desk Lamp", "An adjustable ivory task lamp with a brass hinge and a compact base.",
+                "Cinnamon Desk", new BigDecimal("1500.00"), new BigDecimal("1900.00"), 3L,
+                "/desk-lamp.webp", 25, false, true));
+        productService.createForStore(store.id(), new ProductRequest("Field Notebook", "A compact kraft-cover notebook with ruled pages.",
+                "Cinnamon Desk", new BigDecimal("450.00"), null, 7L, "/field-notebook.webp",
                 100, false, true));
     }
 }

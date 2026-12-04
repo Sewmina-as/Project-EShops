@@ -55,7 +55,7 @@ export default function LoginPage() {
       } else {
         await register({ email, password, fullName });
       }
-      router.push("/");
+      router.push(new URLSearchParams(window.location.search).get("next")==="cart"?"/cart":"/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred during authentication.");
     } finally {
@@ -75,7 +75,7 @@ export default function LoginPage() {
               <ArrowLeft className="h-3.5 w-3.5" /> Back to store
             </Link>
             <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              {mode === "login" ? "Sign in to ShopKart" : "Create your account"}
+              {mode === "login" ? "Sign in to Kadevia" : "Create your account"}
             </h1>
             <p className="mt-1.5 text-sm text-slate-600">
               {mode === "login"

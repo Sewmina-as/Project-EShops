@@ -1,27 +1,2 @@
-# =============================================================================
-# PostgreSQL mode (Phase 8). Activate with:  SPRING_PROFILES_ACTIVE=dev,postgres   or   prod,postgres
-# Schema is created and upgraded by Flyway migrations in db/migration at start-up.
-# =============================================================================
-app:
-  persistence: postgres
-
-spring:
-  datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/shopkart}
-    username: ${SPRING_DATASOURCE_USERNAME:shopkart}
-    password: ${SPRING_DATASOURCE_PASSWORD:}
-    hikari:
-      maximum-pool-size: ${DB_POOL_SIZE:10}
-      minimum-idle: 2
-      connection-timeout: 5000      # ms to wait for a free connection before failing a request
-      max-lifetime: 1800000         # recycle connections every 30 min
-      pool-name: shopkart
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
-    validate-on-migrate: true       # refuse to start if an applied migration was edited
-
-management:
-  health:
-    db:
-      enabled: true                 # /actuator/health reports the database
+# PostgreSQL is configured in application.yml for every runtime profile.
+# The postgres profile name remains valid for existing deployment scripts.

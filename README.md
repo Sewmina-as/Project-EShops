@@ -1,60 +1,97 @@
-# ShopKart · EShopSystem
+# Kadevia Marketplace
 
-ShopKart pairs a Next.js storefront with a Java 21 Spring Boot marketplace API. PostgreSQL stores production data. The development profile can run with seeded in-memory repositories. The tracked `aiservices` directory contains a dependency list and has no application entry point.
+Kadevia is a runnable multi-seller marketplace for Sri Lanka. The Next.js storefront talks to a Java 21 Spring Boot API. PostgreSQL holds customer accounts, product inventory, carts, orders, shipment history, sessions and payment attempts. Flyway applies the schema when the API starts. The runtime fails to start if its database is unreachable.
 
-## Run locally
+## Start on Windows with Docker Desktop
 
-Use two PowerShell terminals from the repository root. Install Java 21 and Node.js 22 with npm before starting.
+1. Extract the full source into a fresh folder, for example D:\Workspace\Kadevia. Keep the earlier checkout and any private configuration separately.
+2. Start Docker Desktop using Linux containers. Free ports 3000 and 8080.
+3. Open PowerShell in the extracted folder and run:
 
-**API**
+```powershell
+.\start-demo.ps1
+```
+
+The script generates a database password in the ignored .env.demo file on first use. It builds and starts the storefront, API and PostgreSQL. Open http://localhost:3000. API health is at http://localhost:8080/actuator/health and the development API explorer is at http://localhost:8080/swagger-ui.html.
+
+```powershell
+docker compose --env-file .env.demo -f compose.dev.yml ps
+docker compose --env-file .env.demo -f compose.dev.yml logs --tail=80 api
+docker compose --env-file .env.demo -f compose.dev.yml stop
+```
+
+Run the start script again to resume. Keep .env.demo and the kadevia_orders_db volume. Deleting the volume deletes the saved shop data. The demo creates a separate database from any previous installation. Records from a terminated in-memory process cannot be recovered from PostgreSQL.
+
+## Run against your own PostgreSQL
+
+Create an empty database named shopkart owned by a dedicated login. Use that login in the following commands. For an existing compatible EShopSystem PostgreSQL database, back it up and verify the upgrade on a restored copy first. Existing data and demo products may differ from a fresh install.
 
 ```powershell
 cd backend
+$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/shopkart"
+$env:SPRING_DATASOURCE_USERNAME = "shopkart"
+$env:SPRING_DATASOURCE_PASSWORD = Read-Host "Database password" -MaskInput
 .\mvnw.cmd spring-boot:run
 ```
 
-The default development API serves sample products at `http://localhost:8080/api/v1/products`. Check `/actuator/health` for service health and `/swagger-ui.html` for the interactive API. In-memory data lasts for one process. The backend guide covers the PostgreSQL profile, Flyway migrations, environment variables and Docker startup. [Backend setup](backend/README.md)
-
-**Storefront**
+The masked prompt requires PowerShell 7. In a second terminal, from the project root, run:
 
 ```powershell
 cd frontend
 npm ci
-$env:NEXT_PUBLIC_API_URL = "http://localhost:8080"
+$env:BACKEND_API_URL = "http://localhost:8080"
+$env:PUBLIC_ORIGIN = "http://localhost:3000"
 npm run dev
 ```
 
-Open `http://localhost:3000`. Set the public API origin before building the production frontend. Login and newsletter submission use the API. The homepage still displays fixture products. The cart holds its items in React state and resets on reload.
+## Try a complete purchase
 
-## How a purchase works in the API
+A fresh development database receives 31 base catalog products plus four products across two seller stores. Demo sign-ins use the password **ChangeMe!12345**.
 
-1. The authenticated customer adds products to `/api/v1/cart/items`. The server calculates prices and shipping when placing the order.
-2. The client submits `POST /api/v1/orders` with an `Idempotency-Key`. Reuse the same key for retries of that checkout. PostgreSQL commits stock reservation, order creation, cart cleanup and the completed idempotency record together.
-3. For an online order the client requests a signed checkout form from `POST /api/v1/payments/orders/{id}/checkout`. The backend verifies the gateway notification before confirming payment.
-4. In PostgreSQL, checkout initiation and payment notifications lock the same order row. This also serializes the first notification, when there is no payment row to lock. The transaction includes the order transition and payment write. A chargeback remains visible when an older success notification for that attempt arrives. Late payments on cancelled orders are flagged for manual refund review.
-5. Vendors manage their shipments. Order version checks protect concurrent status changes. Store approval, suspension or rejection now commits the status and related access changes in one PostgreSQL transaction.
+| Account | What to try |
+| --- | --- |
+| customer@shopkart.local | Add Arc Desk Lamp and Coastline Journal, sign in, and place a cash-on-delivery order. Order details show two shipments. |
+| vendor@shopkart.local | Open Seller, select the order, check the delivery address, and advance the lamp shipment to processing. |
+| studio@kadevia.local | Open Seller to manage the journal shipment independently. |
+| admin@shopkart.local | Review store applications, orders and payments under Admin. |
 
-Consult the [API reference](backend/docs/API.md), [security guide](backend/docs/SECURITY.md), [engineering decisions](backend/docs/DECISIONS.md) and [operations guide](backend/docs/OPERATIONS.md).
+A shopper can also save products, review delivered purchases and apply for a seller account. Signing in merges the guest cart with the saved cart. For an overlapping product, the higher quantity wins, so retrying a merge preserves the quantity. Checkout stores its idempotency key and request in the current tab until the server confirms the result. Reusing that request recovers the original order after a lost response.
 
-## Errors and support
+## PayHere sandbox
 
-The API returns problem details. Use the HTTP status and machine-readable `code` when choosing UI behavior. Use `detail` for the message and `errors` for an array of field/message pairs. The `traceId` connects a report to server logs. Redact authorization headers, passwords, gateway signatures and emailed tokens from support tickets.
+Online checkout creates a pending order. The development defaults show a clearly labeled payment simulation. To test the external sandbox, obtain sandbox credentials for your approved domain and configure these backend variables. For the local Compose stack, append them to .env.demo, then rerun the start script.
 
-A newsletter signup returns HTTP 202. Only a subsequent confirmation activates the address. Development logs the email so the links can be tried locally. The frontend confirmation and unsubscribe pages submit only after a button press. Production email delivery still requires an implementation of `EmailSender`.
+| Variable | Value |
+| --- | --- |
+| APP_PAYHERE_MERCHANT_ID | Your PayHere sandbox merchant ID |
+| APP_PAYHERE_MERCHANT_SECRET | The secret for the sandbox domain, on the backend only |
+| APP_PAYHERE_NOTIFY_URL | A publicly reachable HTTPS API URL ending in /api/v1/payments/payhere/notify |
+| APP_PAYHERE_RETURN_URL | Your storefront URL ending in /orders/payment/return |
+| APP_PAYHERE_CANCEL_URL | Your storefront URL ending in /orders/payment/cancel |
+| APP_PAYHERE_SANDBOX | true for a staging deployment using the prod profile. Development always uses sandbox checkout. |
 
-## Verify changes
+When using an external storefront origin, configure PUBLIC_ORIGIN to its exact HTTPS origin. The local Compose configuration uses localhost. Keep the demo stack private and route only the required notification endpoint for a local callback test.
 
-Run `.\mvnw.cmd verify` from `backend`. Run `npm run lint` and `npm run build` from `frontend`. The repository-level CI also exercises the PostgreSQL profile and Docker build. Database-specific tests can use Testcontainers. To use an explicitly provisioned disposable database, set `ESHOP_TEST_DATABASE=true`, `SPRING_PROFILES_ACTIVE=dev,postgres` and the three `SPRING_DATASOURCE_*` connection variables as shown in the CI workflow. Tests create users, orders and inventory.
+The gateway receives a signed form. The browser return page reads the latest order state from the API. Only a verified notification can confirm payment. PostgreSQL serializes competing payment updates for an order, including the first payment attempt. Chargebacks and payments received after cancellation are recorded for manual review. Refund settlement remains an operator task.
 
-## Remaining release milestones
+## Verification
 
-| Priority | Gap in the current implementation | Completion check |
-| --- | --- | --- |
-| 1 | The header links to a missing cart route. Orders and wishlist links also lack pages. The guest cart disappears on reload. | A customer can reload a cart, sign in, merge it once, check out, retry a timed-out submission and reopen the same order from order history. |
-| 2 | Homepage products are fixtures. Search and category pages silently substitute fixture data after API errors. A failed related-products request can also replace a valid product detail. | Use live product IDs and distinguish empty results, a missing product and temporary API failure. A related-products outage leaves the main product available. |
-| 3 | The browser persists access and refresh tokens in local storage. Browser session renewal and revocation need an end-to-end design. | Choose a same-origin server session or backend-for-frontend, protect refresh credentials with HTTP-only cookies, and test expiry, CSRF protection, logout and concurrent refreshes. |
-| 4 | Production email is a no-op. Refunds and chargebacks require manual handling. | Deliver confirmation through a staging mailbox, exercise sandbox gateway callbacks and reconcile an expired paid order to a recorded refund decision. |
-| 5 | Server APIs cover vendor and admin work beyond the five original storefront pages. | Demonstrate vendor fulfillment, admin moderation and payment review using separate accounts. Verify ownership and forbidden responses through the UI. |
-| 6 | Release evidence still needs browser journeys, deployment checks and operational recovery. | Run CI on the remote branch, smoke-test the deployed frontend/API pair, restore a backup into an isolated database and confirm support can trace a failed order. |
+Run npm run lint and npm run build in frontend. Run .\mvnw.cmd verify in backend. By default the ordinary API tests use test-only memory settings. Docker-backed database tests run when Docker is available. For the full suite on PostgreSQL, point the Spring datasource variables at a dedicated disposable database, set SPRING_PROFILES_ACTIVE=dev,postgres and ESHOP_TEST_DATABASE=true, and run verify. Tests create and modify records.
 
-A useful first end-to-end acceptance scenario is one customer purchasing one real catalog product with cash on delivery. It exercises identity, cart ownership, prices, stock, order creation and order history before adding the payment gateway to the browser flow.
+With a disposable seeded stack running, execute the HTTP integration scenario from the root:
+
+```powershell
+node scripts/smoke-marketplace.mjs
+```
+
+It creates a shopper and two orders and checks session cookies, guest-cart merge replay, checkout replay, seller isolation, payment simulation and admin access. It consumes demo stock.
+
+## Public deployment
+
+Use a separate production database and the prod profile. Development seeds public demo credentials. Configure the mandatory JWT secret, exact allowed origins, HTTPS frontend and gateway URLs, PostgreSQL credentials and first-admin provisioning. Set BACKEND_API_URL on the storefront server and PUBLIC_ORIGIN to the external HTTPS origin. The browser uses HTTP-only cookies through the same-origin API proxy. Terminate TLS at a trusted ingress and keep the internal API private except for intentional public routes. If enabling forwarded IPs, the ingress must remove client-supplied copies and set a verified single-address header. Configure TRUSTED_CLIENT_IP_HEADER on Next.js and trust only the internal proxy on the API. Otherwise IP throttling can group storefront traffic under its proxy address.
+
+Production newsletter delivery supports Resend. Set APP_EMAIL_ENABLED=true, APP_EMAIL_API_KEY and APP_EMAIL_FROM to a verified sender. Without configured delivery the endpoint reports unavailability. Development logs email links for local testing.
+
+Before collecting real payments, verify a hosted sandbox success, cancellation and delayed notification with your merchant account. Verify email delivery to an actual mailbox, production backup restoration, monitoring and support procedures. Those external checks require your deployment and provider access.
+
+[Backend API](backend/docs/API.md) · [Security](backend/docs/SECURITY.md) · [Operations and backup](backend/docs/OPERATIONS.md) · [Architecture decisions](backend/docs/DECISIONS.md) · [PayHere checkout documentation](https://support.payhere.lk/api-&-mobile-sdk/checkout-api)

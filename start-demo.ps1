@@ -1,0 +1,16 @@
+$ErrorActionPreference = "Stop"
+Push-Location $PSScriptRoot
+try {
+    if (-not (Test-Path -LiteralPath ".env.demo")) {
+        $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+        try {
+            $bytes = New-Object byte[] 32
+            $random.GetBytes($bytes)
+            $password = [Convert]::ToBase64String($bytes)
+            [IO.File]::WriteAllText((Join-Path $PSScriptRoot ".env.demo"), "POSTGRES_PASSWORD=$password")
+        } finally { $random.Dispose() }
+    }
+    docker compose --env-file .env.demo -f compose.dev.yml up -d --build --wait
+    if ($LASTEXITCODE -ne 0) { throw "Startup failed. Check Docker Desktop and ports 3000 and 8080." }
+    Write-Host "Kadevia is available at http://localhost:3000"
+} finally { Pop-Location }

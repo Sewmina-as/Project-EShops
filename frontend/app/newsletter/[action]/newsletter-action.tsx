@@ -15,7 +15,7 @@ export default function NewsletterAction({ action }: { action: "confirm" | "unsu
   async function submit() {
     const token = new URLSearchParams(window.location.search).get("token");
     if (!token) {
-      setError("Open the complete link from your ShopKart email.");
+      setError("Open the complete link from your Kadevia email.");
       return;
     }
     setPending(true);
@@ -38,14 +38,14 @@ export default function NewsletterAction({ action }: { action: "confirm" | "unsu
         <p role="status" className="my-5">{confirm ? "Your subscription is confirmed." : "You are unsubscribed."}</p>
       ) : (
         <>
-          <p className="my-5">{confirm ? "Receive ShopKart newsletter updates by email." : "Stop receiving ShopKart newsletter updates."}</p>
+          <p className="my-5">{confirm ? "Receive Kadevia newsletter updates by email." : "Stop receiving Kadevia newsletter updates."}</p>
           <button type="button" onClick={submit} disabled={pending} className="rounded-lg bg-purple-700 px-4 py-2 text-white">
             {pending ? "Submitting..." : label}
           </button>
           {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
         </>
       )}
-      <Link href="/" className="mt-6 block underline">Back to ShopKart</Link>
+      <Link href="/" className="mt-6 block underline">Back to Kadevia</Link>
     </main>
   );
 }

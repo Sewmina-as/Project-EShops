@@ -211,7 +211,7 @@ class OrderApiTest {
                 .andExpect(jsonPath("$.history.length()").value(1))
                 .andExpect(jsonPath("$.shippingAddress.country").value("LK"))
                 .andExpect(jsonPath("$.shipments.length()").value(1))
-                .andExpect(jsonPath("$.shipments[0].soldBy").value("ShopKart"))
+                .andExpect(jsonPath("$.shipments[0].soldBy").value("Kadevia"))
                 .andExpect(jsonPath("$.shipments[0].status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.shipments[0].items.length()").value(1));
 

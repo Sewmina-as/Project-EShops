@@ -1,5 +1,5 @@
 # =============================================================================
-# ShopKart backend - base configuration (applies to every profile).
+# Kadevia backend - base configuration (applies to every profile).
 # Profile-specific overrides live in application-dev.yml / application-prod.yml.
 # Secrets must NEVER be committed: use environment variables (see README).
 # =============================================================================
@@ -11,10 +11,20 @@ spring:
   lifecycle:
     # Give in-flight requests up to 30s to finish on shutdown (SIGTERM).
     timeout-per-shutdown-phase: 30s
-  # Database settings only matter with the "postgres" profile (application-postgres.yml). In the default in-memory
-  # mode no connection is ever opened, so migrations and the SQL initialiser stay off.
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/shopkart}
+    username: ${SPRING_DATASOURCE_USERNAME:shopkart}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 5000      # ms to wait for a free connection before failing a request
+      max-lifetime: 1800000         # recycle connections every 30 min
+      pool-name: shopkart
   flyway:
-    enabled: false
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true       # refuse to start if an applied migration was edited
   sql:
     init:
       mode: never
@@ -61,12 +71,12 @@ management:
 
   health:
     db:
-      enabled: false           # switched on by the postgres profile
+      enabled: true
 
 info:
   app:
-    name: ShopKart backend
-    description: ShopKart e-commerce REST API
+    name: Kadevia backend
+    description: Kadevia e-commerce REST API
 
 logging:
   pattern:
@@ -131,4 +141,4 @@ app:
     metrics-password: ${APP_METRICS_PASSWORD:}
   limits:
     max-request-bytes: 1048576                   # 1 MB
-  persistence: memory          # memory | postgres  (the postgres profile sets this to postgres)
+  persistence: postgres

@@ -17,3 +17,23 @@ body {
 * {
   box-sizing: border-box;
 }
+
+:root{--ink:#123d35;--deep:#073e35;--paper:#f8f8f2;--line:#d5ded5;--accent:#f4b23b}
+body{background:var(--paper);color:var(--ink);font-family:"Segoe UI",Arial,sans-serif}
+.mast,.foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem max(4vw,calc((100vw - 1240px)/2));background:#fff;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:.5rem;font-size:1.65rem;font-weight:800;letter-spacing:-.06em}
+.mast form,.mast nav,.foot nav,.actions,.chips{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.mast nav a{display:inline-flex;align-items:center;gap:.3rem;font-weight:600}.mast input,.fields input,.fields select,.fields textarea{border:1px solid #aabcb3;border-radius:.45rem;padding:.65rem .8rem;background:white;color:#163e35;min-width:0}
+.market{max-width:1240px;margin:auto;padding:2rem 4vw 4rem;min-height:65vh}
+.market h1,.market h2,.market h3{line-height:1.12}.market h1{font:600 clamp(2.2rem,5vw,4.6rem)/1.05 Georgia,serif;letter-spacing:-.045em;margin:1rem 0}
+.market h2{font:600 1.9rem/1.15 Georgia,serif;margin:2rem 0 1rem}.market h3{font-weight:700;margin:.55rem 0}.market p{margin:.7rem 0}.market small{display:block;color:#446659}
+.cover{background:linear-gradient(112deg,#083d33,#126655);border-radius:1.4rem;color:white;padding:clamp(2rem,5vw,5rem);background-image:linear-gradient(115deg,#073e35 50%,#126655);position:relative;overflow:hidden}
+.cover:after{content:"";position:absolute;right:2%;top:5%;height:90%;width:30%;background:url('/kadevia.png') center/contain no-repeat;opacity:.38;pointer-events:none}
+.cover>div{max-width:65%;position:relative;z-index:1}.cover p{max-width:39rem;color:#e2efe7;margin-bottom:1.3rem}
+.market button,.mast button,.market .primary,.chips a{display:inline-flex;align-items:center;justify-content:center;border-radius:.55rem;background:var(--deep);color:white;font-weight:600;padding:.55rem .9rem;cursor:pointer}
+.market .cover .primary{background:#ffd17f;color:#153e34}.market button.secondary,.market .chips a,.market .chips button{background:white;color:var(--deep);border:1px solid var(--line)}.market button:disabled{opacity:.5;cursor:default}.market .chips{margin:1.2rem 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:1rem}.tile,.panel,.market .row{background:white;border:1px solid var(--line);border-radius:.85rem;padding:1rem}.tile{display:flex;flex-direction:column;gap:.6rem}.tile>a{flex:1}.tile img{width:100%;height:165px;object-fit:cover;background:#e9eee5;border-radius:.5rem;margin-bottom:.85rem}.tile strong{font-size:1.15rem}.detail{display:grid;grid-template-columns:1fr 1fr;gap:2rem;margin:1.4rem 0}.detail img{border-radius:1rem;width:100%;object-fit:cover}
+.work{max-width:960px}.work h1{font-size:clamp(2.2rem,4vw,3.5rem)}.panel{margin:1rem 0}.market .row{display:flex;width:100%;align-items:center;justify-content:space-between;gap:1rem;margin:.5rem 0;color:var(--ink);text-align:left}.fields{display:grid;gap:.8rem;max-width:620px}.fields label{display:grid;gap:.3rem}.fields input[type=checkbox]{width:1rem}.work a:not(.primary){text-decoration:underline;text-underline-offset:.2em}.foot{background:var(--deep);color:white}.foot strong{font-size:1.6rem}.market [role=alert]{color:#983d31}
+@media(max-width:760px){.mast{flex-wrap:wrap}.mast form{order:3;flex-basis:100%}.mast form input{flex:1}.mast nav{gap:.5rem;font-size:.85rem}.detail{grid-template-columns:1fr}.market .row{align-items:flex-start;flex-wrap:wrap}.cover>div{max-width:85%}.cover:after{opacity:.13}.foot{flex-wrap:wrap}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:.7rem}.tile img{height:120px}.market button{font-size:.88rem}.market{padding:1.2rem 3vw 3rem}}
+
+.cover{background:linear-gradient(90deg,rgba(9,43,37,.99) 0%,rgba(9,43,37,.92) 40%,rgba(9,43,37,.12) 85%),url("/desk-set.webp") right 52%/cover no-repeat;min-height:280px;display:flex;align-items:center}.cover:after{display:none}.mast:focus-within input{outline-color:#245b49}

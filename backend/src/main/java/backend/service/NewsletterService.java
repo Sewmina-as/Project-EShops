@@ -9,6 +9,7 @@ import backend.model.SubscriberStatus;
 import backend.repository.NewsletterRepository;
 import backend.repository.PageResult;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -52,6 +53,7 @@ public class NewsletterService {
     }
 
     /** Starts (or restarts) a subscription. Already confirmed addresses get no email. */
+    @Transactional
     public void subscribe(String rawEmail) {
         String address = UserService.normalizeEmail(rawEmail);
         Instant now = clock.instant();
@@ -65,13 +67,14 @@ public class NewsletterService {
                 .orElseGet(() -> NewsletterSubscriber.pending(address, hash(token), expires, now));
         subscribers.save(updated);
 
-        email.send(address, "Confirm your ShopKart newsletter subscription",
-                "Hi,\n\nPlease confirm your subscription to the ShopKart newsletter:\n"
+        email.send(address, "Confirm your Kadevia newsletter subscription",
+                "Hi,\n\nPlease confirm your subscription to the Kadevia newsletter:\n"
                         + frontendBaseUrl + "/newsletter/confirm?token=" + token + "\n\n"
                         + "The link is valid for 48 hours. If you did not ask for this, you can ignore this email.");
     }
 
     /** @throws BadRequestException if the token is unknown, expired or already used */
+    @Transactional
     public void confirm(String token) {
         Instant now = clock.instant();
         NewsletterSubscriber pending = subscribers.findByConfirmTokenHash(hash(token))
@@ -83,7 +86,7 @@ public class NewsletterService {
         String unsubscribeToken = newToken();
         subscribers.save(pending.confirmed(hash(unsubscribeToken), now));
 
-        email.send(pending.email(), "Welcome to the ShopKart newsletter",
+        email.send(pending.email(), "Welcome to the Kadevia newsletter",
                 "Thanks for subscribing!\n\nYou can unsubscribe at any time:\n"
                         + frontendBaseUrl + "/newsletter/unsubscribe?token=" + unsubscribeToken);
     }

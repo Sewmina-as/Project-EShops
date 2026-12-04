@@ -1,4 +1,5 @@
 export interface Product {
+  soldBy?: string;
   id: string;
   name: string;
   category: string;

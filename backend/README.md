@@ -1,6 +1,6 @@
-# ShopKart Backend
+# Kadevia Backend
 
-Spring Boot REST API for the ShopKart storefront (Next.js frontend).
+Spring Boot REST API for the Kadevia storefront (Next.js frontend).
 **Current version: 0.8.0 - Phase 8 complete (PostgreSQL, Flyway, transactions)** - see [CHANGELOG.md](CHANGELOG.md).
 
 ## Delivery phases
@@ -20,7 +20,7 @@ Spring Boot REST API for the ShopKart storefront (Next.js frontend).
 
 Java 21+, Spring Boot 4.1.1 (Maven, `com.example:backend`), Spring MVC, Spring Security 7 (JWT resource server, Nimbus),
 Bean Validation, Actuator, springdoc-openapi 3.x, PostgreSQL via Spring `JdbcClient` (plain SQL) with Flyway migrations.
-Two persistence modes: **memory** (default, no database needed, data lost on restart) and **postgres** (profile `postgres`).
+PostgreSQL is the runtime default in development and production. The memory profile is supplied on the test classpath. See the [full-stack setup guide](../README.md).
 
 ## Run
 
@@ -33,13 +33,13 @@ mvn clean test           # all tests
 * Health: http://localhost:8080/actuator/health
 * Products (public): http://localhost:8080/api/v1/products
 
-### Dev accounts (dev profile only, in-memory, recreated on every start)
+### Dev accounts (dev profile only, persisted in PostgreSQL)
 
 | Email | Password | Roles |
 |---|---|---|
 | `admin@shopkart.local` | `ChangeMe!12345` | ADMIN, CUSTOMER |
 | `customer@shopkart.local` | `ChangeMe!12345` | CUSTOMER |
-| `vendor@shopkart.local` | `ChangeMe!12345` | CUSTOMER, VENDOR (owns the approved "Demo Vendor Store" with 2 products) |
+| `vendor@shopkart.local` | `ChangeMe!12345` | CUSTOMER, VENDOR (owns the approved "Cinnamon Desk" with 2 products) |
 
 Never run the `dev` profile in production: it seeds these public accounts and uses a built-in dev signing key.
 
@@ -59,8 +59,8 @@ The app refuses to start if `APP_JWT_SECRET` is missing or shorter than 32 chara
 
 | Mode | How to select | Use for |
 |---|---|---|
-| `memory` (default) | nothing to configure | Quick local runs, most unit tests. Data is lost on restart |
-| `postgres` | add the Spring profile `postgres` (`dev,postgres` or `prod,postgres`) | Everything real. Flyway creates and upgrades the schema at start-up |
+| `memory` | test configuration | Isolated API and unit tests |
+| `postgres` (runtime default) | configure the datasource credentials | Everything real. Flyway creates and upgrades the schema at start-up |
 
 ```bash
 # Local PostgreSQL
@@ -236,7 +236,7 @@ Unsubscribe works the same way (`/newsletter/unsubscribe`). In dev the "email" i
 | `GET /api/v1/admin/stores`, `PUT /api/v1/admin/stores/{id}/status` | ADMIN | Approve / reject / suspend / reinstate |
 | `PUT /api/v1/admin/orders/{id}/shipments/{shipmentId}/status` | ADMIN | Move any shipment (e.g. the platform's own) |
 
-**How splitting works**: one checkout creates **one order and one payment**, with **one shipment per seller** (products without a store belong to the platform, "ShopKart").
+**How splitting works**: one checkout creates **one order and one payment**, with **one shipment per seller** (products without a store belong to the platform, "Kadevia").
 Order-level actions (payment confirmation, customer cancellation, admin status change) apply to all shipments. Each seller moves only their own shipment, and the order's status follows:
 `DELIVERED` when all are delivered, `SHIPPED` when all have shipped, `PROCESSING` as soon as any is being prepared, otherwise `CONFIRMED`. Cancelled shipments are ignored unless all are cancelled.
 Shipping is charged once per order (not per vendor). A vendor cancelling a shipment returns only that shipment's stock; if the order was already paid online it is flagged "Partial refund required" in the order history and audit log.
@@ -290,7 +290,7 @@ Full list of codes: [docs/API.md](docs/API.md). Unexpected exceptions return a g
   block checkout while `hasIssues` is true. Guest carts: keep them in the browser and send them to `POST /cart/merge` after login.
 * Order and cart responses are never cached (`no-store`).
 * Pay online: after placing an `ONLINE` order call `POST /payments/orders/{id}/checkout`, then create a form (`method=POST`, `action=checkoutUrl`, one hidden input per `fields` entry) and submit it. On return, poll `GET /orders/{id}` until the status is `CONFIRMED`.
-* Products now carry `soldBy` (store name or "ShopKart") and `storeSlug` (null for the platform): show "Sold by" and link to `/store/{slug}` (`GET /stores/{slug}`, products via `?store={slug}`).
+* Products now carry `soldBy` (store name or "Kadevia") and `storeSlug` (null for the platform): show "Sold by" and link to `/store/{slug}` (`GET /stores/{slug}`, products via `?store={slug}`).
 * Orders now contain `shipments[]` (`soldBy`, `status`, `trackingNumber`, `items`, `history`): show one tracking block per shipment. The top-level `items` list is unchanged.
 * "Become a seller": after an admin approves the store, refresh the access token (`/auth/refresh`) or log in again to get the `VENDOR` role, then use `/vendor/**`.
 * Product pages: `rating`/`reviewCount` are on the product; load reviews from `/products/{id}/reviews`. Show the review form only to customers with a delivered order (the API answers 403 otherwise).

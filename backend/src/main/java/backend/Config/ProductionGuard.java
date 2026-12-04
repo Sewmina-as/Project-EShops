@@ -41,10 +41,10 @@ public class ProductionGuard implements InitializingBean {
         }
 
         String jwtSecret = p.security().jwt().secret().toLowerCase(Locale.ROOT);
-        if (jwtSecret.contains("dev-only") || jwtSecret.contains("changeme")) {
+        if (jwtSecret.contains("dev-only") || jwtSecret.contains("changeme") || jwtSecret.contains("replace_me")) {
             problems.add("app.security.jwt.secret looks like a development value");
         }
-        if (p.payments().merchantSecret().toLowerCase(Locale.ROOT).contains("dev-only")) {
+        if (p.payments().merchantSecret().toLowerCase(Locale.ROOT).matches(".*(dev-only|replace_me).*")) {
             problems.add("app.payments.merchant-secret looks like a development value");
         }
         if ("1200000".equals(p.payments().merchantId())) {

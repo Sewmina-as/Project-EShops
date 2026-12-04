@@ -77,7 +77,7 @@ class OrderSplitApiTest {
                 .andExpect(jsonPath("$.items.length()").value(3))
                 .andExpect(jsonPath("$.shipments.length()").value(3))
                 .andExpect(jsonPath("$.shipments[*].soldBy",
-                        containsInAnyOrder("ShopKart", s.a().storeName(), s.b().storeName())))
+                        containsInAnyOrder("Kadevia", s.a().storeName(), s.b().storeName())))
                 .andExpect(jsonPath("$.shipments[*].status",
                         containsInAnyOrder("PENDING_PAYMENT", "PENDING_PAYMENT", "PENDING_PAYMENT")))
                 .andExpect(jsonPath("$.subtotal").value(2700.00))   // 200 + 2 x 1000 + 500
@@ -139,7 +139,7 @@ class OrderSplitApiTest {
     void vendorsMoveOnlyTheirOwnShipmentAndTheOrderStatusFollows() throws Exception {
         Scenario s = scenario();
         String orderId = checkout(s, "CASH_ON_DELIVERY");
-        String platformShipment = s.api().shipmentId(s.customer(), orderId, "ShopKart");
+        String platformShipment = s.api().shipmentId(s.customer(), orderId, "Kadevia");
         String aShipment = s.api().shipmentId(s.customer(), orderId, s.a().storeName());
         String bShipment = s.api().shipmentId(s.customer(), orderId, s.b().storeName());
         expectOrderStatus(s, orderId, "CONFIRMED");

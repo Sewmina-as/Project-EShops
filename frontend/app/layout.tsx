@@ -3,9 +3,10 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "ShopKart - Online Shopping for Electronics, Fashion, Home & More",
+  icons: {icon:"/kadevia.png"},
+  title: "Kadevia - Online Shopping for Electronics, Fashion, Home & More",
   description:
-    "ShopKart is your one-stop shop for everything you need. Latest gadgets, fashion collections, home essentials and unbeatable deals.",
+    "Kadevia is your one-stop shop for everything you need. Latest gadgets, fashion collections, home essentials and unbeatable deals.",
 };
 
 export default function RootLayout({

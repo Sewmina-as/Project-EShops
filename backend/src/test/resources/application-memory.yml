@@ -1,0 +1,10 @@
+# Present only on the test classpath.
+app:
+  persistence: memory
+spring:
+  flyway:
+    enabled: false
+management:
+  health:
+    db:
+      enabled: false

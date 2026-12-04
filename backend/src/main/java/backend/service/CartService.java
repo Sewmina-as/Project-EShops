@@ -115,7 +115,7 @@ public class CartService {
      * Merges a guest cart into the user's cart after login. Lenient by design: unknown or inactive
      * products are skipped and quantities are reduced to what the limits and stock allow.
      */
-    public CartResponse merge(UUID userId, List<CartItemRequest> guestItems) {
+    public CartResponse merge(UUID userId, List<CartItemRequest> guestItems, boolean keepHighestQuantity) {
         Instant now = clock.instant();
         carts.update(userId, cart -> {
             Cart result = cart;
@@ -128,7 +128,9 @@ public class CartService {
                 if (existing == 0 && result.lines().size() >= maxCartLines) {
                     continue;
                 }
-                int allowed = Math.min(existing + item.quantity(), Math.min(maxLineQuantity, p.stock()));
+                // Browser guest snapshots can be replayed after an interrupted login.
+                int desired = keepHighestQuantity ? Math.max(existing, item.quantity()) : existing + item.quantity();
+                int allowed = Math.min(desired, Math.min(maxLineQuantity, p.stock()));
                 if (allowed > existing) {
                     result = result.withLine(p.id(), allowed, now);
                 }

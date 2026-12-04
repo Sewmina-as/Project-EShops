@@ -81,6 +81,6 @@ public class CartController {
     @Operation(summary = "Merge a guest cart after login",
             description = "Unavailable products are skipped and quantities are reduced to the allowed maximum.")
     public CartResponse merge(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody MergeCartRequest request) {
-        return cartService.merge(CurrentUser.id(jwt), request.items());
+        return cartService.merge(CurrentUser.id(jwt), request.items(), Boolean.TRUE.equals(request.keepHighestQuantity()));
     }
 }

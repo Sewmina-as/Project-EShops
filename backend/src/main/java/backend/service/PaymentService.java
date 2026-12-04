@@ -105,7 +105,7 @@ public class PaymentService {
         fields.put("cancel_url", settings.cancelUrl());
         fields.put("notify_url", settings.notifyUrl());
         fields.put("order_id", order.orderNumber());
-        fields.put("items", "ShopKart order " + order.orderNumber());
+        fields.put("items", "Kadevia order " + order.orderNumber());
         fields.put("currency", order.currency());
         fields.put("amount", amount);
         fields.put("first_name", name[0]);

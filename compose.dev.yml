@@ -1,0 +1,40 @@
+name: kadevia
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: shopkart
+      POSTGRES_USER: shopkart
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run start-demo.ps1 or set POSTGRES_PASSWORD}
+    volumes:
+      - orders_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U shopkart -d shopkart"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  api:
+    build: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: dev,postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shopkart
+      SPRING_DATASOURCE_USERNAME: shopkart
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_PAYHERE_MERCHANT_ID: ${APP_PAYHERE_MERCHANT_ID:-1200000}
+      APP_PAYHERE_MERCHANT_SECRET: ${APP_PAYHERE_MERCHANT_SECRET:-dev-only-payhere-secret-not-real}
+      APP_PAYHERE_RETURN_URL: ${APP_PAYHERE_RETURN_URL:-http://localhost:3000/orders/payment/return}
+      APP_PAYHERE_CANCEL_URL: ${APP_PAYHERE_CANCEL_URL:-http://localhost:3000/orders/payment/cancel}
+      APP_PAYHERE_NOTIFY_URL: ${APP_PAYHERE_NOTIFY_URL:-http://localhost:8080/api/v1/payments/payhere/notify}
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      BACKEND_API_URL: http://api:8080
+      PUBLIC_ORIGIN: http://localhost:3000
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  orders_db: {}

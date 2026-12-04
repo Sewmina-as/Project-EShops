@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
 public class ProductService {
 
     /** Display name of the seller for products without a vendor store. */
-    public static final String PLATFORM_SELLER = "ShopKart";
+    public static final String PLATFORM_SELLER = "Kadevia";
 
     private final ProductRepository products;
     private final CategoryRepository categories;

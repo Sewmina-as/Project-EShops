@@ -56,7 +56,7 @@ class VendorProductApiTest {
                 .andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].id").value((int) id));
         mvc.perform(get("/api/v1/products/1"))
-                .andExpect(jsonPath("$.soldBy").value("ShopKart"))
+                .andExpect(jsonPath("$.soldBy").value("Kadevia"))
                 .andExpect(jsonPath("$.storeSlug").doesNotExist());
 
         // Administrators see every seller's products and can edit them without taking them over.

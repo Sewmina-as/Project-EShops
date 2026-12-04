@@ -49,6 +49,7 @@ public class DevCatalogSeeder implements ApplicationRunner {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void run(ApplicationArguments args) {
         if (!categories.findAll().isEmpty()) {
             return; // already seeded (or a real catalog exists)

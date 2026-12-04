@@ -7,14 +7,14 @@ import {
   Product,
   ProductSearchParams,
   RegisterRequest,
-  TokenResponse,
+
   UserResponse,
 } from "../types";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8080";
 
-const API_V1 = `${API_BASE_URL}/api/v1`;
+const API_V1 = `${process.env.BACKEND_API_URL || API_BASE_URL}/api/v1`;
 
 type FieldIssue = { field: string; message: string };
 
@@ -32,37 +32,28 @@ export class ApiError extends Error {
   }
 }
 
-// Token storage helpers (client-side only)
-export const tokenStorage = {
-  getAccessToken: (): string | null => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem("shopkart_access_token");
-  },
-  getRefreshToken: (): string | null => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem("shopkart_refresh_token");
-  },
-  setTokens: (accessToken: string, refreshToken: string) => {
-    if (typeof window === "undefined") return;
-    localStorage.setItem("shopkart_access_token", accessToken);
-    localStorage.setItem("shopkart_refresh_token", refreshToken);
-  },
-  clearTokens: () => {
-    if (typeof window === "undefined") return;
-    localStorage.removeItem("shopkart_access_token");
-    localStorage.removeItem("shopkart_refresh_token");
-  },
-};
+let renewal: Promise<boolean> | undefined;
+async function renewSession() {
+  async function rotate() {
+    const current = await fetch("/api/shop/users/me", {cache: "no-store"});
+    if (current.ok) return true;
+    if (current.status !== 401) return false;
+    return (await fetch("/api/shop/auth/refresh", {method: "POST"})).ok;
+  }
+  renewal ??= (async () => navigator.locks ? await navigator.locks.request("kadevia-session", rotate) : await rotate())()
+    .finally(() => { renewal = undefined; });
+  return renewal;
+}
 
 /**
  * Generic fetch wrapper with JSON parsing and RFC 7807 problem+json error handling.
  */
-async function request<T>(
+export async function request<T>(
   path: string,
   options: RequestInit = {},
   requireAuth = false
 ): Promise<T> {
-  const url = path.startsWith("http") ? path : `${API_V1}${path}`;
+  const url = (typeof window === "undefined" ? API_V1 : "/api/shop") + path;
   const headers = new Headers(options.headers || {});
 
   if (!headers.has("Accept")) {
@@ -73,17 +64,9 @@ async function request<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  if (requireAuth) {
-    const token = tokenStorage.getAccessToken();
-    if (token) {
-      headers.set("Authorization", `Bearer ${token}`);
-    }
-  }
-
-  const res = await fetch(url, {
-    ...options,
-    headers,
-  });
+  const send = () => fetch(url, { ...options, headers, signal: options.signal || AbortSignal.timeout(18000) });
+  let res = await send();
+  if (requireAuth && res.status === 401 && typeof window !== "undefined" && await renewSession()) res = await send();
 
   if (!res.ok) {
     let errorMessage = `HTTP error ${res.status}`;
@@ -94,7 +77,8 @@ async function request<T>(
       const errorJson = await res.json();
       errorMessage = errorJson.detail || errorJson.title || errorJson.message || errorMessage;
       code = errorJson.code;
-      errors = errorJson.errors;
+      errors = Array.isArray(errorJson.errors) ? errorJson.errors : undefined;
+      if (errors?.length) errorMessage = errors.map(issue => issue.field + " " + issue.message).join(". ");
     } catch {
       // Body not JSON
     }
@@ -113,6 +97,7 @@ async function request<T>(
 function mapBackendProduct(p: BackendProductResponse): Product {
   return {
     id: String(p.id),
+    soldBy: p.soldBy,
     name: p.name,
     category: p.category || (p.categorySlug ? p.categorySlug.toUpperCase() : "General"),
     price: p.price,
@@ -141,7 +126,7 @@ function mapBackendProduct(p: BackendProductResponse): Product {
  */
 export async function getFeaturedProducts(limit = 8): Promise<Product[]> {
   const data = await request<BackendProductResponse[]>(`/products/featured?limit=${limit}`, {
-    next: { revalidate: 60 },
+    cache: "no-store",
   });
   return data.map(mapBackendProduct);
 }
@@ -151,7 +136,7 @@ export async function getFeaturedProducts(limit = 8): Promise<Product[]> {
  */
 export async function getBestSellingProducts(limit = 8): Promise<Product[]> {
   const data = await request<BackendProductResponse[]>(`/products/best-selling?limit=${limit}`, {
-    next: { revalidate: 60 },
+    cache: "no-store",
   });
   return data.map(mapBackendProduct);
 }
@@ -179,7 +164,7 @@ export async function getProducts(
   const path = queryString ? `/products?${queryString}` : "/products";
 
   const rawPage = await request<PageResponse<BackendProductResponse>>(path, {
-    next: { revalidate: 60 },
+    cache: "no-store",
   });
 
   return {
@@ -193,7 +178,7 @@ export async function getProducts(
  */
 export async function getProductById(id: string | number): Promise<Product> {
   const data = await request<BackendProductResponse>(`/products/${id}`, {
-    next: { revalidate: 60 },
+    cache: "no-store",
   });
   return mapBackendProduct(data);
 }
@@ -207,7 +192,7 @@ export async function getProductById(id: string | number): Promise<Product> {
  */
 export async function getCategories(): Promise<BackendCategory[]> {
   return await request<BackendCategory[]>("/categories", {
-    next: { revalidate: 300 },
+    cache: "no-store",
   });
 }
 
@@ -216,7 +201,7 @@ export async function getCategories(): Promise<BackendCategory[]> {
  */
 export async function getCategoryBySlug(slug: string): Promise<BackendCategory> {
   return await request<BackendCategory>(`/categories/${encodeURIComponent(slug)}`, {
-    next: { revalidate: 300 },
+    cache: "no-store",
   });
 }
 
@@ -230,7 +215,7 @@ export async function getCategoryBySlug(slug: string): Promise<BackendCategory> 
 export async function getBanners(placement?: "HERO" | "PROMO"): Promise<BackendBanner[]> {
   const query = placement ? `?placement=${placement}` : "";
   return await request<BackendBanner[]>(`/banners${query}`, {
-    next: { revalidate: 60 },
+    cache: "no-store",
   });
 }
 
@@ -241,13 +226,8 @@ export async function getBanners(placement?: "HERO" | "PROMO"): Promise<BackendB
 /**
  * Sign in (calls POST /api/v1/auth/login).
  */
-export async function login(credentials: LoginRequest): Promise<TokenResponse> {
-  const tokens = await request<TokenResponse>("/auth/login", {
-    method: "POST",
-    body: JSON.stringify(credentials),
-  });
-  tokenStorage.setTokens(tokens.accessToken, tokens.refreshToken);
-  return tokens;
+export function login(credentials: LoginRequest) {
+  return request("/auth/login", {method:"POST", body:JSON.stringify(credentials)});
 }
 
 /**
@@ -260,40 +240,8 @@ export async function register(data: RegisterRequest): Promise<UserResponse> {
   });
 }
 
-/**
- * Rotate refresh token (calls POST /api/v1/auth/refresh).
- */
-export async function refreshToken(): Promise<TokenResponse> {
-  const currentRefreshToken = tokenStorage.getRefreshToken();
-  if (!currentRefreshToken) {
-    throw new ApiError("No refresh token stored", 401, "UNAUTHORIZED");
-  }
-
-  const tokens = await request<TokenResponse>("/auth/refresh", {
-    method: "POST",
-    body: JSON.stringify({ refreshToken: currentRefreshToken }),
-  });
-
-  tokenStorage.setTokens(tokens.accessToken, tokens.refreshToken);
-  return tokens;
-}
-
-/**
- * Revoke session (calls POST /api/v1/auth/logout).
- */
-export async function logout(): Promise<void> {
-  const currentRefreshToken = tokenStorage.getRefreshToken();
-  if (currentRefreshToken) {
-    try {
-      await request<void>("/auth/logout", {
-        method: "POST",
-        body: JSON.stringify({ refreshToken: currentRefreshToken }),
-      });
-    } catch {
-      // Continue clearing client tokens even if server logout errored
-    }
-  }
-  tokenStorage.clearTokens();
+export function logout() {
+  return request<void>("/auth/logout", {method:"POST"});
 }
 
 /**
