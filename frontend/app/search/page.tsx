@@ -1,2 +1,5 @@
-import Catalog from "../components/catalog";
-export default async function Page({searchParams}:{searchParams:Promise<{q?:string;page?:string}>}){const {q,page}=await searchParams;return <Catalog q={q} page={Math.max(0,Number.parseInt(page||"0")||0)}/>}
+import Catalog, { type CatalogQuery } from "../components/catalog";
+
+export default async function Page({ searchParams }: { searchParams: Promise<CatalogQuery> }) {
+  return <Catalog query={await searchParams}/>;
+}

@@ -1,13 +1,26 @@
 "use client";
+
 import Link from "next/link";
 import Image from "next/image";
-import { ShoppingBag } from "lucide-react";
+import { Heart, Search, ShoppingBag, UserRound, Package } from "lucide-react";
 import { useAuth } from "../context/auth-context";
 import { useCart } from "../context/cart-context";
-export default function Header(){
- const {user}=useAuth(); const {cartCount}=useCart();
- return <header className="mast"><Link className="brand" href="/"><Image src="/kadevia.png" width={42} height={42} alt=""/>Kadevia</Link>
- <form action="/search"><input name="q" aria-label="Search products" placeholder="Search the market"/><button>Search</button></form>
- <nav><Link href="/orders">Orders</Link><Link href="/wishlist">Saved</Link>{user?.roles.includes("ADMIN")&&<Link href="/admin">Admin</Link>}
- {user?.roles.includes("VENDOR")&&<Link href="/seller">Seller</Link>}<Link href={user?"/settings":"/login"}>{user?.fullName||"Sign in"}</Link><Link href="/cart" aria-label={"Cart, "+cartCount+" items"}><ShoppingBag size={18}/> {cartCount}</Link></nav></header>
+
+export default function Header() {
+  const { user } = useAuth();
+  const { cartCount } = useCart();
+  return <>
+    <div className="utility"><span>Sri Lanka · LKR</span><Link href="/orders"><Package size={14}/> Track your orders</Link></div>
+    <header className="mast">
+      <Link className="brand" href="/"><Image src="/kadevia.png" width={37} height={37} alt=""/>Kadevia</Link>
+      <nav aria-label="Shop navigation"><Link href="/search">Shop all</Link><Link href="/#departments">Departments</Link>
+        {user?.roles.includes("ADMIN") && <Link href="/admin">Admin</Link>}
+        {user?.roles.includes("VENDOR") && <Link href="/seller">Seller</Link>}
+      </nav>
+      <form action="/search" role="search"><input name="q" aria-label="Search products" placeholder="Search the market" maxLength={100}/><button aria-label="Search"><Search size={18}/></button></form>
+      <div className="user-tools"><Link href="/wishlist" aria-label="Wishlist"><Heart/></Link>
+        <Link href={user ? "/settings" : "/login"} aria-label={user ? "Account settings" : "Sign in"}><UserRound/></Link>
+        <Link href="/cart" aria-label={`Shopping bag, ${cartCount} items`}><ShoppingBag/><b>{cartCount}</b></Link></div>
+    </header>
+  </>;
 }

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./retail.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   icons: {icon:"/kadevia.png"},
-  title: "Kadevia - Online Shopping for Electronics, Fashion, Home & More",
+  title: "Kadevia | The Sri Lankan Marketplace",
   description:
-    "Kadevia is your one-stop shop for everything you need. Latest gadgets, fashion collections, home essentials and unbeatable deals.",
+    "Shop independent sellers, compare products in Sri Lankan rupees and follow your order from checkout to delivery.",
 };
 
 export default function RootLayout({

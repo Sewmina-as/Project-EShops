@@ -37,3 +37,15 @@ body{background:var(--paper);color:var(--ink);font-family:"Segoe UI",Arial,sans-
 @media(max-width:760px){.mast{flex-wrap:wrap}.mast form{order:3;flex-basis:100%}.mast form input{flex:1}.mast nav{gap:.5rem;font-size:.85rem}.detail{grid-template-columns:1fr}.market .row{align-items:flex-start;flex-wrap:wrap}.cover>div{max-width:85%}.cover:after{opacity:.13}.foot{flex-wrap:wrap}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:.7rem}.tile img{height:120px}.market button{font-size:.88rem}.market{padding:1.2rem 3vw 3rem}}
 
 .cover{background:linear-gradient(90deg,rgba(9,43,37,.99) 0%,rgba(9,43,37,.92) 40%,rgba(9,43,37,.12) 85%),url("/desk-set.webp") right 52%/cover no-repeat;min-height:280px;display:flex;align-items:center}.cover:after{display:none}.mast:focus-within input{outline-color:#245b49}
+/* Shared storefront surfaces also apply on search and category pages. */
+.mast {background:#fffef9;border-color:#d4dbce;}
+.brand,.foot strong {font-family:Georgia,serif;font-weight:600;}
+.mast nav a:hover,.foot nav a:hover,.catalog-tools + p a:hover {text-decoration:underline;text-underline-offset:.25em;}
+.catalog-tools {display:flex;align-items:center;flex-wrap:wrap;gap:1rem;padding:1rem 0;border-block:1px solid var(--line);}
+.catalog-tools label {display:inline-flex;align-items:center;gap:.55rem;}
+.catalog-tools select,.market-mail input {background:white;border:1px solid #869b8c;padding:.55rem .75rem;border-radius:.25rem;}
+.market-mail {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1.5rem;background:#e6edde;padding:clamp(1.5rem,4vw,4rem);}
+.market-mail h2 {margin:0;font-weight:400;}
+.market-mail form {display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;}
+.market-mail input {max-width:100%;min-width:0;}
+.market-mail [role=alert] {flex-basis:100%;}

@@ -22,11 +22,12 @@ function Checkout(){
  }
  if(saved)return <div className="panel"><p>A checkout request is awaiting confirmation. Retry with the same order details to recover the result.</p><button disabled={busy} onClick={()=>act(()=>submit(saved))}>Check order</button>{error&&<p role="alert">{error}</p>}</div>;
  if(!cart?.items.length||cart.hasIssues)return <p>{error} <Link href="/cart">Review your cart</Link></p>;
- return <form className="panel fields" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const shippingAddress:Record<string,string>={country:"LK"};
+ return <form className="panel fields checkout-fields" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const shippingAddress:Record<string,string>={country:"LK"};
  for(const field of ["fullName","phone","line1","city","district","postalCode"])shippingAddress[field]=String(f.get(field)||"").trim();
  void act(()=>submit({key:crypto.randomUUID(),payload:{shippingAddress,paymentMethod:String(f.get("paymentMethod"))}}));}}>
+ <h2>Delivery details</h2>
  {Object.entries({fullName:"Recipient",phone:"Phone",line1:"Street address",city:"City",district:"District (optional)",postalCode:"Postal code (optional)"}).map(([id,label])=><label key={id}>{label}<input name={id} defaultValue={id==="fullName"?user?.fullName:""} required={["fullName","phone","line1","city"].includes(id)}/></label>)}
- <label>Payment method<select name="paymentMethod"><option value="CASH_ON_DELIVERY">Cash on delivery</option><option value="ONLINE">Pay online</option></select></label>
+ <h2>Payment</h2><label>Payment method<select name="paymentMethod"><option value="CASH_ON_DELIVERY">Cash on delivery</option><option value="ONLINE">Pay online</option></select></label>
  <p>{cart.itemCount} items · Delivery {money(cart.shippingFee)} · <strong>Total {money(cart.total)}</strong></p>{error&&<p role="alert">{error}</p>}<button disabled={busy}>Place order</button></form>
 }
 export default function Page(){return <Frame title="Checkout"><Checkout/></Frame>}

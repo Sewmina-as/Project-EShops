@@ -1,11 +1,24 @@
 "use client";
 import Link from "next/link";
-import {useCart} from "../context/cart-context";
-import {money} from "../lib/commerce";
-import {Frame} from "../components/workspace";
-import {useAuth} from "../context/auth-context";
-export default function Page(){const {lines,cart,ready,quantity,error,reload}=useCart();const {user}=useAuth();
- return <Frame title="Your cart" privatePage={false}>{error&&<p role="alert">{error} <button onClick={reload}>Refresh</button></p>}{!ready?<p>Loading cart…</p>:!lines.length?<p>Your cart is empty. <Link href="/search">Browse products</Link></p>:<>
- {lines.map(l=><article className="row" key={l.productId}><div><Link href={"/product/"+l.productId}><b>{l.name}</b></Link><p>{money(l.unitPrice)} each {l.issue&&" · "+l.issue}</p></div><div className="actions"><button aria-label={"Decrease "+l.name} onClick={()=>quantity(l.productId,l.quantity-1)}>−</button>{l.quantity}<button aria-label={"Increase "+l.name} onClick={()=>quantity(l.productId,l.quantity+1)}>+</button><button className="secondary" onClick={()=>quantity(l.productId,0)}>Remove</button></div></article>)}
- <div className="panel"><p>Subtotal <b>{money(lines.reduce((sum,l)=>sum+l.unitPrice*l.quantity,0))}</b></p>{cart&&<p>Delivery {money(cart.shippingFee)} · Total <b>{money(cart.total)}</b></p>}
- {!cart?.hasIssues&&<Link className="primary" href={user?"/checkout":"/login?next=cart"}>{user?"Continue to checkout":"Sign in to check out"}</Link>}</div></>}</Frame>}
+import { ShoppingBag } from "lucide-react";
+import { useCart } from "../context/cart-context";
+import { useAuth } from "../context/auth-context";
+import { money } from "../lib/commerce";
+import { Frame } from "../components/workspace";
+
+export default function Page() {
+  const {lines,cart,ready,quantity,error,reload} = useCart();
+  const {user} = useAuth();
+  return <Frame title="Shopping bag" privatePage={false}>
+    {error && <p role="alert">{error} <button onClick={reload}>Refresh</button></p>}
+    {!ready ? <p>Loading your bag…</p> : !lines.length ? <section className="empty-bag"><ShoppingBag size={40}/><h2>Your bag is empty</h2><Link className="primary" href="/search">Explore the market</Link></section> :
+      <div className="basket-layout"><div>{lines.map(line=><article className="bag-line" key={line.productId}>
+        <div><Link href={"/product/"+line.productId}><b>{line.name}</b></Link><p>{money(line.unitPrice)} each</p>{line.issue && <p role="alert">{line.issue}</p>}</div>
+        <div className="quantity"><button aria-label={"Decrease "+line.name} onClick={()=>quantity(line.productId,line.quantity-1)}>−</button><span>{line.quantity}</span>
+          <button aria-label={"Increase "+line.name} onClick={()=>quantity(line.productId,line.quantity+1)}>+</button></div>
+        <strong>{money(line.quantity*line.unitPrice)}</strong><button className="remove" onClick={()=>quantity(line.productId,0)}>Remove</button>
+      </article>)}</div><aside className="receipt"><h2>Order summary</h2><div>Subtotal <strong>{money(lines.reduce((s,l)=>s+l.quantity*l.unitPrice,0))}</strong></div>
+        {cart && <><div>Delivery <strong>{money(cart.shippingFee)}</strong></div><div>Total <strong>{money(cart.total)}</strong></div></>}
+        {!cart?.hasIssues && <Link className="primary" href={user?"/checkout":"/login?next=cart"}>{user?"Continue to checkout":"Sign in to check out"}</Link>}</aside></div>}
+    </Frame>;
+}
