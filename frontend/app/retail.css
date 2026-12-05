@@ -51,3 +51,18 @@ del{color:#677269;font-size:.8em;font-weight:400}.rating{font-size:.8rem}.rating
 @media(prefers-reduced-motion:reduce){.tile .tile-photo img{transition:none}.tile:hover .tile-photo img{transform:none}}
 
 @media(max-width:440px){.mast{display:grid;grid-template-columns:1fr auto;align-items:center}.mast .brand{grid-column:1;grid-row:1}.mast .user-tools{grid-column:2;grid-row:1;justify-self:end}.mast nav{grid-row:2;grid-column:1/-1}.mast form{grid-row:3;grid-column:1/-1}.utility{font-size:.7rem}}
+.account-entry {display:grid;grid-template-columns:1fr 1fr;align-items:stretch;max-width:1120px;margin-block:2rem;gap:clamp(2rem,6vw,6rem)}
+.account-photo {position:relative;min-height:490px;overflow:hidden;border-radius:1rem;background:#ece5d8}
+.account-photo img {object-fit:cover;object-position:70% center}
+.account-form {align-self:center;padding-block:1.5rem}
+.market .account-form h1 {font-size:clamp(2.4rem,4vw,4rem);margin:0}
+.account-form .fields {margin:1.5rem 0 .5rem}
+.market button.account-switch {background:transparent;color:var(--deep);padding:.65rem 0;text-decoration:underline;text-underline-offset:.2em}
+.workspace-nav {display:flex;gap:.4rem;flex-wrap:wrap;padding-bottom:.85rem;border-bottom:1px solid var(--line);margin-bottom:1.5rem}
+.work .workspace-nav a {padding:.4rem .75rem;border-radius:2rem;color:var(--deep);text-decoration:none}
+.work .workspace-nav a[aria-current=page],.market .chips button[aria-pressed=true] {background:var(--deep);color:white}
+.work .panel {padding:clamp(1rem,2.2vw,1.8rem)}
+.work .panel h2:first-child {margin-top:0}
+.account-state {border:1px solid var(--line);border-radius:.8rem;padding:clamp(1.2rem,3vw,2rem);background:#f0f3eb}
+.account-state p {margin:0 0 .9rem}
+@media(max-width:700px){.account-entry{grid-template-columns:1fr;margin-block:0}.account-photo{display:none}.account-form{width:min(100%,28rem);margin:auto}.workspace-nav{gap:.15rem}.work .workspace-nav a{padding:.4rem .5rem}}

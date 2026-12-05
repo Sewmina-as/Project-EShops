@@ -3,10 +3,23 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import Header from "./header";
 import Footer from "./footer";
+import {usePathname} from "next/navigation";
 import {useAuth} from "../context/auth-context";
 import {message,shop} from "../lib/commerce";
 export function Frame({title,children,privatePage=true,role}:{title:string;children:React.ReactNode;privatePage?:boolean;role?:string}){
- const {user,isLoading}=useAuth();return <><Header/><main className="market work"><h1>{title}</h1>{privatePage&&isLoading?<p>Loading account…</p>:privatePage&&!user?<Link className="primary" href="/login">Sign in to continue</Link>:role&&!user?.roles.includes(role)?<p>This page requires the {role.toLowerCase()} role.</p>:children}</main><Footer/></>
+ const {user,isLoading}=useAuth();
+ const path=usePathname();
+ const links=[["/orders","Orders"],["/wishlist","Saved items"],["/settings","Account"],["/seller","Seller"]];
+ if(user?.roles.includes("ADMIN")) links.push(["/admin","Administration"]);
+ return <><Header/><main className="market work">
+   {privatePage && user && <nav className="workspace-nav" aria-label="Account navigation">{links.map(([href,label])=>
+     <Link key={href} href={href} aria-current={path===href || path.startsWith(href+"/") ? "page" : undefined}>{label}</Link>)}</nav>}
+   <h1>{title}</h1>
+   {privatePage && isLoading ? <p role="status">Loading account…</p> :
+    privatePage && !user ? <section className="account-state"><p>Sign in to open {title.toLowerCase()}.</p>
+      <Link className="primary" href={"/login?next="+encodeURIComponent(path)}>Sign in</Link></section> :
+    role && !user?.roles.includes(role) ? <p>This page requires the {role.toLowerCase()} role.</p> : children}
+ </main><Footer/></>;
 }
 export function useResource<T>(path:string|null){
  const {user}=useAuth();const [revision,setRevision]=useState(0);
