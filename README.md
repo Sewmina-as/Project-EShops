@@ -1,6 +1,6 @@
-# Kadevia Marketplace
+# Multi-seller e-commerce for Sri Lanka
 
-**Version 1.0.0 · Multi-seller e-commerce for Sri Lanka**
+**Version 1.0.0 · Kadevia Marketplace**
 
 Kadevia lets customers buy from independent stores in one checkout and track each seller’s shipment under one order. Sellers apply to open a store, manage their own catalog, and fulfill their own shipments. Administrators decide which stores can trade and oversee orders and payments.
 
