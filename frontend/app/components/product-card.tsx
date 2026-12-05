@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Heart, Plus, Star } from "lucide-react";
+import { ArrowUpRight, Heart, Plus, Star } from "lucide-react";
 import type { Product } from "../types";
 import { money, shop, message } from "../lib/commerce";
 import { productPhoto } from "../lib/merchandising";
@@ -34,7 +34,8 @@ export default function ProductCard({ product:p }: { product:Product }) {
   const sale = !!p.originalPrice && p.originalPrice>p.price;
   return <article className="tile"><Link href={"/product/"+p.id} className="tile-link"><div className="tile-photo">
     <Image src={productPhoto(p.imageUrl)} alt={p.name} width={400} height={400} unoptimized/>
-    {sale && <span className="sale">−{Math.round(100*(1-p.price/p.originalPrice!))}%</span>}</div>
+    {sale && <span className="sale">−{Math.round(100*(1-p.price/p.originalPrice!))}%</span>}
+    <span className="tile-quick" aria-hidden="true">View details <ArrowUpRight size={13}/></span></div>
     <div className="tile-meta"><small>{p.soldBy || p.category}</small>{Number(p.reviewCount)>0 && <span className="rating"><Star size={12}/>{p.rating}</span>}</div>
     <h3>{p.name}</h3></Link><p className="tile-price">{money(p.price)} {sale && <del>{money(p.originalPrice!)}</del>}</p><ProductActions product={p}/></article>;
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Sparkles } from "lucide-react";
 import Header from "./header";
 import Footer from "./footer";
 import ProductCard from "./product-card";
@@ -30,9 +31,15 @@ export default async function Catalog({ category, query }: { category?: string; 
     params.set("page", String(number));
     return path + "?" + params;
   }
+  const activeCategory = categories.find(c => c.slug === category);
   return <><Header/><main className="market">
-    <h1>{q ? `Results for “${q}”` : categories.find(c => c.slug === category)?.name || "The market"}</h1>
-    <nav className="chips" aria-label="Shop by category"><Link href="/search">All products</Link>
+    <section className="catalog-hero">
+      <div className="catalog-hero-orb" aria-hidden="true"/>
+      <span className="catalog-eyebrow"><Sparkles size={13}/> {category ? "Department" : q ? "Search Results" : "Curated Catalog"}</span>
+      <h1>{q ? `Results for “${q}”` : activeCategory?.name || "Explore the market"}</h1>
+      <p className="catalog-count">{products.totalItems} {products.totalItems === 1 ? "product" : "products"} available</p>
+    </section>
+    <nav className="chips" aria-label="Shop by category"><Link href="/search" aria-current={!category ? "page" : undefined}>All products</Link>
       {categories.map(c => <Link key={c.id} href={"/category/" + c.slug} aria-current={category === c.slug ? "page" : undefined}>{c.name}</Link>)}</nav>
     <form action={path} className="catalog-tools">
       {q && <input type="hidden" name="q" value={q}/>}
@@ -41,9 +48,8 @@ export default async function Catalog({ category, query }: { category?: string; 
       <label><input type="checkbox" name="inStock" value="true" defaultChecked={inStock}/> In stock only</label>
       <button>Apply filters</button>
     </form>
-    <p>{products.totalItems} products</p>
     <section className="tiles">{products.items.map(product => <ProductCard key={product.id} product={product}/>)}</section>
-    {!products.items.length && <p>No products on this page. <Link href="/search">View all products</Link></p>}
+    {!products.items.length && <div className="empty-bag"><h2>No products on this page</h2><p>Try clearing your filters or exploring another department.</p><Link className="primary" href="/search">View all products</Link></div>}
     <nav className="chips" aria-label="Catalog pages">{page > 0 && <Link href={pageUrl(page - 1)}>Previous</Link>}
       {products.hasNext && <Link href={pageUrl(page + 1)}>Next</Link>}</nav>
   </main><Footer/></>;

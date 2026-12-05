@@ -10,7 +10,10 @@ export default function Header() {
   const { user } = useAuth();
   const { cartCount } = useCart();
   return <>
-    <div className="utility"><span>Sri Lanka · LKR</span><Link href="/orders"><Package size={14}/> Track your orders</Link></div>
+    <div className="utility">
+      <span className="utility-left"><span className="utility-dot" aria-hidden="true"/> Sri Lanka · LKR · Islandwide Delivery</span>
+      <Link href="/orders"><Package size={14}/> Track your orders</Link>
+    </div>
     <header className="mast">
       <Link className="brand" href="/"><Image src="/kadevia.png" width={37} height={37} alt=""/>Kadevia</Link>
       <nav aria-label="Shop navigation"><Link href="/search">Shop all</Link><Link href="/#departments">Departments</Link>

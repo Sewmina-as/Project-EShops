@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import Header from "../../components/header";
+import Footer from "../../components/footer";
 import { ApiError, submitNewsletterToken } from "../../lib/api";
 
 export default function NewsletterAction({ action }: { action: "confirm" | "unsubscribe" }) {
@@ -32,20 +34,29 @@ export default function NewsletterAction({ action }: { action: "confirm" | "unsu
   }
 
   return (
-    <main className="mx-auto max-w-lg px-5 py-16">
-      <h1 className="text-2xl font-semibold">{label}</h1>
-      {done ? (
-        <p role="status" className="my-5">{confirm ? "Your subscription is confirmed." : "You are unsubscribed."}</p>
-      ) : (
-        <>
-          <p className="my-5">{confirm ? "Receive Kadevia newsletter updates by email." : "Stop receiving Kadevia newsletter updates."}</p>
-          <button type="button" onClick={submit} disabled={pending} className="rounded-lg bg-purple-700 px-4 py-2 text-white">
-            {pending ? "Submitting..." : label}
-          </button>
-          {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
-        </>
-      )}
-      <Link href="/" className="mt-6 block underline">Back to Kadevia</Link>
-    </main>
+    <>
+      <Header />
+      <main className="market work">
+        <div className="panel">
+          <span className="account-badge">Newsletter</span>
+          <h1>{label}</h1>
+          {done ? (
+            <p role="status">{confirm ? "Your subscription is confirmed." : "You are unsubscribed."}</p>
+          ) : (
+            <>
+              <p>{confirm ? "Receive Kadevia newsletter updates by email." : "Stop receiving Kadevia newsletter updates."}</p>
+              <button type="button" onClick={submit} disabled={pending}>
+                {pending ? "Submitting..." : label}
+              </button>
+              {error && <p role="alert">{error}</p>}
+            </>
+          )}
+          <div style={{ marginTop: "1.25rem" }}>
+            <Link href="/">Back to Kadevia</Link>
+          </div>
+        </div>
+      </main>
+      <Footer />
+    </>
   );
 }
